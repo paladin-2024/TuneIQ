@@ -5,7 +5,6 @@ import '../api.dart' as api;
 import '../library.dart';
 import '../models.dart';
 import '../theme.dart';
-import '../widgets/artist_avatar.dart';
 import '../widgets/artwork.dart';
 import '../widgets/cover_wall.dart';
 import '../widgets/logo.dart';
@@ -64,6 +63,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final songs = _popular.songs;
+    final covers = [
+      ...{for (final song in songs) song.cover},
+    ];
     return PopScope(
       canPop: _page == 0,
       onPopInvokedWithResult: (popped, _) => popped ? null : _go(_page - 1),
@@ -75,18 +77,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 controller: _pages,
                 onPageChanged: (page) => setState(() => _page = page),
                 children: [
-                  _Welcome([
-                    ...{for (final song in songs) song.cover},
-                  ]),
+                  _Welcome(covers),
                   _Step(
                     icon: 'mic',
                     title: 'Judge by ear',
                     text:
                         'Hear a few short clips and say what you love. Each '
                         'answer decides the next clip.',
-                    picture: songs.isEmpty || _popular.artists.length < 3
-                        ? null
-                        : _Picks(_popular),
+                    picture: songs.isEmpty ? null : _Clip(songs.first),
                   ),
                   _Step(
                     icon: 'star',
@@ -94,9 +92,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     text:
                         'Close to your taste, new, unknown, hidden or old. '
                         'They change with every song you judge.',
-                    picture: songs.isEmpty
-                        ? null
-                        : RecordCover(songs[1].cover, size: 270, playing: true),
+                    picture: covers.length < 5 ? null : _Crate(covers),
                   ),
                   _Step(
                     icon: 'heart',
@@ -106,7 +102,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         'count of how often you agreed.',
                     picture: songs.length < 5
                         ? null
-                        : _Saved(songs.sublist(2, 5)),
+                        : _Judged(songs.sublist(2, 5)),
                   ),
                 ],
               ),
@@ -174,7 +170,11 @@ class _Welcome extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        CoverWall(covers),
+        // Short of the edge, or it shows there as a thin line.
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: CoverWall(covers),
+        ),
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -252,6 +252,7 @@ class _Step extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 16),
           Text(title, style: display(32)),
           const SizedBox(height: 12),
           // Three lines on every page, so the titles stay level.
@@ -273,54 +274,132 @@ class _Step extends StatelessWidget {
   );
 }
 
-/// The picker in small: two artists and a song chosen.
-class _Picks extends StatelessWidget {
-  final Listing popular;
+/// The taste test in small.
+class _Clip extends StatelessWidget {
+  final Song song;
 
-  const _Picks(this.popular);
+  const _Clip(this.song);
 
   @override
-  Widget build(BuildContext context) => Column(
-    spacing: 28,
-    children: [
-      Row(
-        spacing: 16,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    Widget answer(
+      String label,
+      List<List<dynamic>> icon,
+      Color back,
+      Color on,
+    ) => Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: ShapeDecoration(color: back, shape: const StadiumBorder()),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 8,
         children: [
-          for (final (i, artist) in popular.artists.take(3).indexed)
-            ArtistAvatar(artist, size: 106, selected: i != 1, onTap: () {}),
+          HugeIcon(icon: icon, color: on, size: 20),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: on,
+            ),
+          ),
         ],
       ),
-      _SongCard(popular.songs.first, trailing: const PickedBadge()),
-    ],
+    );
+    return Column(
+      spacing: 32,
+      children: [
+        RecordCover(song.cover, size: 240, playing: true),
+        Row(
+          spacing: 12,
+          children: [
+            answer(
+              'Not for me',
+              HugeIcons.strokeRoundedCancel01,
+              colors.surfaceContainerHigh,
+              colors.onSurface,
+            ),
+            answer(
+              'Love it',
+              filled(HugeIcons.strokeRoundedFavourite),
+              gold,
+              const Color(0xFF1C1D20),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Five sleeves, one behind the other.
+class _Crate extends StatelessWidget {
+  final List<String> covers;
+
+  const _Crate(this.covers);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 340,
+    height: 300,
+    child: Stack(
+      children: [
+        for (var i = 4; i >= 0; i--)
+          Positioned(
+            left: i * 34,
+            top: 72 - i * 18,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                boxShadow: [
+                  BoxShadow(color: Color(0x40000000), blurRadius: 14),
+                ],
+              ),
+              child: Artwork(covers[i], size: 200 - i * 4, radius: 6),
+            ),
+          ),
+      ],
+    ),
   );
 }
 
-class _Saved extends StatelessWidget {
+/// Predictions the user agreed with, and one they did not.
+class _Judged extends StatelessWidget {
   final List<Song> songs;
 
-  const _Saved(this.songs);
+  const _Judged(this.songs);
 
   @override
-  Widget build(BuildContext context) => Column(
-    spacing: 12,
-    children: [
-      for (final song in songs)
-        _SongCard(
-          song,
-          trailing: HugeIcon(
-            icon: filled(HugeIcons.strokeRoundedFavourite),
-            color: Theme.of(context).colorScheme.tertiary,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      spacing: 12,
+      children: [
+        for (final (i, match) in [94, 88, 71].indexed)
+          _SongCard(
+            songs[i],
+            '$match% match',
+            trailing: HugeIcon(
+              icon: filled(
+                i == 2
+                    ? HugeIcons.strokeRoundedThumbsDown
+                    : HugeIcons.strokeRoundedFavourite,
+              ),
+              color: i == 2 ? colors.onSurfaceVariant : colors.tertiary,
+            ),
           ),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _SongCard extends StatelessWidget {
   final Song song;
+  final String text;
   final Widget trailing;
 
-  const _SongCard(this.song, {required this.trailing});
+  const _SongCard(this.song, this.text, {required this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -350,7 +429,7 @@ class _SongCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  song.artist,
+                  text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
