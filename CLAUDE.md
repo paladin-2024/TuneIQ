@@ -6,8 +6,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 TuneIQ is a music recommendation system: a Flutter app at the repo root (Dart package `music_recommendation_system_frontend`) and a Spring Boot backend in `backend/`. See `README.md` for how to run both.
 
-`origin/master` has an unrelated history with the original Python script that the backend was ported from.
-
 ## Commands
 
 ```bash
