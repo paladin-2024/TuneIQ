@@ -21,7 +21,7 @@ const _names = {
   'new_for_you': ('New for you', 'Released in the last year'),
   'discover': ('Discover', 'Artists you haven’t judged yet'),
   'hidden_gems': ('Hidden gems', 'Little known, and still your taste'),
-  'throwbacks': ('Throwbacks', 'Fifteen years old or more'),
+  'throwbacks': ('Throwbacks', 'Ten years old or more'),
 };
 
 /// The five playlists, flipped through like records in a crate.
