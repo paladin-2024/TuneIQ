@@ -146,15 +146,15 @@ class Suggester {
         double rare = taste.fame(0.5);
         var unknown = lookUp(share(taste.best(artist -> artist.known() > rare
                 ? Double.NEGATIVE_INFINITY : unjudged.applyAsDouble(artist), NEAR_ARTISTS * 6),
-                artist -> profile.main(artist.vector())).limit(NEAR_ARTISTS / 2).toList());
+                artist -> profile.main(artist.vector())).limit(NEAR_ARTISTS).toList());
 
         var radio = songs(loved, artist -> catalogue.radio(artist.id()));
         var discover = songs(near, this::ownSongs);
         var gems = songs(unknown, this::ownSongs);
-        var both = Stream.concat(loved.stream().limit(4), near.stream()).limit(8).toList();
+        var both = Stream.concat(loved.stream(), near.stream()).limit(NEAR_ARTISTS).toList();
         var today = LocalDate.now();
         var fresh = songs(both, artist -> released(artist, today.minusYears(1).toString(), "9999"));
-        var old = songs(both, artist -> released(artist, "1900", today.minusYears(15).toString()));
+        var old = songs(both, artist -> released(artist, "1900", today.minusYears(10).toString()));
 
         // The lists with the fewest candidates choose first.
         var used = votes.stream().map(Vote::songId).collect(Collectors.toCollection(HashSet::new));
