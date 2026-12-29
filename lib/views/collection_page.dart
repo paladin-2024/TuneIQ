@@ -12,6 +12,7 @@ import '../widgets/record_cover.dart';
 import '../widgets/round_back_button.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/spotify_button.dart';
 
 /// A mix or a genre.
 class CollectionPage extends StatelessWidget {
@@ -107,6 +108,11 @@ class _Header extends StatelessWidget {
                       const SizedBox(width: 16),
                       PlayAllButton(songs),
                     ],
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SpotifyButton(name: title, songs: songs),
                   ),
                 ],
               ),
