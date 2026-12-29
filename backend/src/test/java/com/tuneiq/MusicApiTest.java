@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,6 +51,20 @@ class MusicApiTest {
         mvc.perform(get("/mix")).andExpect(status().isBadRequest());
         when(catalogue.preview(5)).thenThrow(new RestClientException("down"));
         mvc.perform(get("/songs/5/preview")).andExpect(status().isBadGateway());
+    }
+
+    @Test
+    void asksAndSuggestsFromVotes() throws Exception {
+        when(catalogue.sourceSongs("/chart/0")).thenReturn(List.of(new Song(2, "Yellow", "Coldplay", 1, "cover", true)));
+        mvc.perform(post("/taste/next").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.song.artist").value("Coldplay"));
+        when(catalogue.radio(1)).thenReturn(List.of(new Song(3, "Clocks", "Coldplay", 1, "cover", true)));
+        var vote = "{\"votes\":[{\"song_id\":2,\"artist_id\":1,\"artist\":\"Coldplay\",\"value\":%d}]}";
+        mvc.perform(post("/playlists").contentType(MediaType.APPLICATION_JSON).content(vote.formatted(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.your_sound[0].song.title").value("Clocks"))
+                .andExpect(jsonPath("$.your_sound[0].because[0]").value("Coldplay"));
+        mvc.perform(post("/playlists").contentType(MediaType.APPLICATION_JSON).content(vote.formatted(-1)))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
