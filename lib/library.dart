@@ -41,6 +41,10 @@ class Library extends ChangeNotifier {
     adventure = prefs.getDouble('adventure') ?? adventure;
     _votes = [for (final v in read('votes')) Vote.fromJson(v)];
     _madeFrom = prefs.getString('playlists_from') ?? '';
+    _bets = [
+      for (final bet in read('bets'))
+        (day: bet['day'], song: Song.fromJson(bet['song'])),
+    ];
     playlists = switch (prefs.getString('playlists')) {
       final kept? => {
         for (final MapEntry(:key, :value) in (jsonDecode(kept) as Map).entries)
@@ -75,9 +79,41 @@ class Library extends ChangeNotifier {
     for (final v in taste) '${v.songId}/${v.artistId}/${v.value}',
   ]);
 
+  /// One song a day, newest last; how the user judged them is in [votes].
+  List<({String day, Song song})> _bets = [];
+
+  Song? get bet => _bets.lastOrNull?.song;
+
+  /// How many bets in a row the app won, not counting an open one.
+  int get betStreak => _bets.reversed
+      .map((bet) => opinion(bet.song))
+      .skipWhile((opinion) => opinion == null || opinion.abs() != 1)
+      .takeWhile((opinion) => opinion == Vote.love)
+      .length;
+
+  /// Bets on the best match the user has not judged, once a day.
+  void placeBet() {
+    final day = '${DateTime.now()}'.substring(0, 10);
+    if (_bets.lastOrNull?.day == day) return;
+    final open = [
+      for (final song in playlists?.values.expand((songs) => songs) ?? <Song>[])
+        if (opinion(song) == null && !_bets.any((b) => b.song.id == song.id))
+          song,
+    ]..sort((a, b) => (b.match ?? 0).compareTo(a.match ?? 0));
+    if (open.isEmpty) return;
+    _bets = [
+      ..._bets.skip(_bets.length > 60 ? 1 : 0),
+      (day: day, song: open.first),
+    ];
+    _save('bets', [
+      for (final bet in _bets) {'day': bet.day, 'song': bet.song},
+    ]);
+  }
+
   Future<void> keepPlaylists(Playlists fresh) async {
     playlists = fresh;
     _madeFrom = _tasteKey;
+    placeBet();
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('playlists', jsonEncode(fresh));

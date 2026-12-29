@@ -6,6 +6,7 @@ import '../models.dart';
 import '../player.dart';
 import '../theme.dart';
 import '../widgets/artwork.dart';
+import '../widgets/daily_bet.dart';
 import '../widgets/loader.dart';
 import '../widgets/logo.dart';
 import '../widgets/message.dart';
@@ -36,7 +37,10 @@ class _HomePageState extends State<HomePage> {
 
   Future<Playlists> _load() async {
     final kept = library.playlists;
-    if (kept != null && !_busy) return kept;
+    if (kept != null && !_busy) {
+      library.placeBet();
+      return kept;
+    }
     final taste = library.taste;
     final fresh = await api.playlists(taste, library.adventure);
     library.keepPlaylists(fresh);
@@ -216,6 +220,7 @@ class _CrateState extends State<_Crate> {
                 child: Text('All ${list.songs.length} songs'),
               ),
             ),
+            const DailyBet(),
             const SizedBox(height: 36),
             _Dial(enabled: !widget.busy, onChanged: widget.onUpdate),
           ],
