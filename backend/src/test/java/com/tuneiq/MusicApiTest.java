@@ -47,6 +47,9 @@ class MusicApiTest {
     void rejectsBadRequestsAndReportsAnUnavailableCatalogue() throws Exception {
         mvc.perform(get("/search").param("query", " ")).andExpect(status().isBadRequest());
         mvc.perform(get("/genres/polka")).andExpect(status().isNotFound());
+        mvc.perform(get("/podcasts/top/polka")).andExpect(status().isNotFound());
+        mvc.perform(get("/podcasts/top/all").param("country", "../x")).andExpect(status().isBadRequest());
+        mvc.perform(get("/podcasts/search").param("query", " ")).andExpect(status().isBadRequest());
         mvc.perform(get("/mix").param("artists", "1,2,3").param("songs", "4,5,6")).andExpect(status().isBadRequest());
         mvc.perform(get("/mix")).andExpect(status().isBadRequest());
         when(catalogue.preview(5)).thenThrow(new RestClientException("down"));

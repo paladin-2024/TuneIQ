@@ -3,14 +3,17 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart' as api;
+import '../models.dart';
 import '../player.dart';
 import '../theme.dart';
 import '../widgets/artwork.dart';
+import '../widgets/episode_tile.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/record_cover.dart';
 import '../widgets/song_tile.dart';
 import 'artist_page.dart';
 import 'collection_page.dart';
+import 'podcast_page.dart';
 
 /// The full player. Closes with the page to open next, if the user chose one.
 class PlayerSheet extends StatelessWidget {
@@ -21,6 +24,7 @@ class PlayerSheet extends StatelessWidget {
     listenable: player,
     builder: (context, _) {
       final song = player.song!;
+      final episode = song is Episode;
       final colors = Theme.of(context).colorScheme;
       Widget skip(String label, List<List<dynamic>> icon, VoidCallback? go) =>
           IconButton(
@@ -28,11 +32,20 @@ class PlayerSheet extends StatelessWidget {
             onPressed: go,
             style: IconButton.styleFrom(fixedSize: const Size.square(56)),
             icon: HugeIcon(
-              icon: filled(icon),
+              icon: icon,
               color: colors.onSurface.withValues(alpha: go == null ? 0.35 : 1),
               size: 30,
             ),
           );
+      Widget jump(int seconds) => skip(
+        '${seconds.abs()} seconds ${seconds < 0 ? 'back' : 'forward'}',
+        seconds < 0
+            ? HugeIcons.strokeRoundedGoBackward15Sec
+            : HugeIcons.strokeRoundedGoForward30Sec,
+        player.loading || player.failed
+            ? null
+            : () => player.jump(Duration(seconds: seconds)),
+      );
       return Stack(
         children: [
           Positioned.fill(child: Backdrop(song.cover, end: 0.9)),
@@ -65,11 +78,17 @@ class PlayerSheet extends StatelessWidget {
                         final width = box.maxWidth / (1 + RecordCover.reach);
                         return Align(
                           alignment: Alignment.centerLeft,
-                          child: RecordCover(
-                            song.cover,
-                            size: width.clamp(0, box.maxHeight),
-                            playing: player.playing,
-                          ),
+                          child: episode
+                              ? Artwork(
+                                  song.cover,
+                                  size: box.biggest.shortestSide,
+                                  radius: 16,
+                                )
+                              : RecordCover(
+                                  song.cover,
+                                  size: width.clamp(0, box.maxHeight),
+                                  playing: player.playing,
+                                ),
                         );
                       },
                     ),
@@ -90,7 +109,9 @@ class PlayerSheet extends StatelessWidget {
                             InkWell(
                               onTap: () => Navigator.pop(
                                 context,
-                                ArtistPage(song.artistId),
+                                episode
+                                    ? PodcastPage(song.artistId)
+                                    : ArtistPage(song.artistId),
                               ),
                               child: Container(
                                 constraints: const BoxConstraints(
@@ -109,8 +130,10 @@ class PlayerSheet extends StatelessWidget {
                           ],
                         ),
                       ),
-                      DislikeButton(song, size: 28),
-                      SaveButton(song, size: 28),
+                      if (!episode) ...[
+                        DislikeButton(song, size: 28),
+                        SaveButton(song, size: 28),
+                      ],
                     ],
                   ),
                   if (song.match != null)
@@ -124,48 +147,70 @@ class PlayerSheet extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     spacing: 24,
                     children: [
-                      skip(
-                        'Previous song',
-                        HugeIcons.strokeRoundedPrevious,
-                        player.hasPrevious ? player.previous : null,
-                      ),
+                      episode
+                          ? jump(-15)
+                          : skip(
+                              'Previous song',
+                              filled(HugeIcons.strokeRoundedPrevious),
+                              player.hasPrevious ? player.previous : null,
+                            ),
                       const PlayButton(size: 76, background: gold),
-                      skip(
-                        'Next song',
-                        HugeIcons.strokeRoundedNext,
-                        player.hasNext ? player.skip : null,
-                      ),
+                      episode
+                          ? jump(30)
+                          : skip(
+                              'Next song',
+                              filled(HugeIcons.strokeRoundedNext),
+                              player.hasNext ? player.skip : null,
+                            ),
                     ],
                   ),
                   const SizedBox(height: 24),
                   Row(
                     spacing: 12,
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.pop(
-                            context,
-                            CollectionPage(
-                              title: 'Like ${song.title}',
-                              load: () => api.mix(songs: [song.id]),
+                    children: episode
+                        ? [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: player.changeSpeed,
+                                child: Text('Speed ${_speed(player.speed)}×'),
+                              ),
                             ),
-                          ),
-                          child: const Text('More like this'),
-                        ),
-                      ),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => launchUrl(
-                            Uri.https(
-                              'open.spotify.com',
-                              '/search/${song.title} ${song.artist}',
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () => Navigator.pop(
+                                  context,
+                                  PodcastPage(song.artistId),
+                                ),
+                                child: const Text('All episodes'),
+                              ),
                             ),
-                            mode: LaunchMode.externalApplication,
-                          ),
-                          child: const Text('Full song'),
-                        ),
-                      ),
-                    ],
+                          ]
+                        : [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () => Navigator.pop(
+                                  context,
+                                  CollectionPage(
+                                    title: 'Like ${song.title}',
+                                    load: () => api.mix(songs: [song.id]),
+                                  ),
+                                ),
+                                child: const Text('More like this'),
+                              ),
+                            ),
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () => launchUrl(
+                                  Uri.https(
+                                    'open.spotify.com',
+                                    '/search/${song.title} ${song.artist}',
+                                  ),
+                                  mode: LaunchMode.externalApplication,
+                                ),
+                                child: const Text('Full song'),
+                              ),
+                            ),
+                          ],
                   ),
                 ],
               ),
@@ -176,6 +221,9 @@ class PlayerSheet extends StatelessWidget {
     },
   );
 }
+
+/// "1" and "1.2".
+String _speed(double speed) => '$speed'.replaceFirst('.0', '');
 
 class _Seek extends StatelessWidget {
   final bool enabled;
@@ -221,6 +269,8 @@ class _Seek extends StatelessWidget {
                 Text(
                   player.failed
                       ? 'Couldn’t play this one'
+                      : player.song is Episode
+                      ? '${spokenLength(Duration(milliseconds: total - at.clamp(0, total)))} left'
                       : 'Preview from Deezer',
                   style: _figures,
                 ),
@@ -238,6 +288,11 @@ class _Seek extends StatelessWidget {
     fontFeatures: [FontFeature.tabularFigures()],
   );
 
-  static String _time(int ms) =>
-      '0:${(ms / 1000).round().toString().padLeft(2, '0')}';
+  static String _time(int ms) {
+    final time = Duration(seconds: (ms / 1000).round());
+    String two(int number) => '${number % 60}'.padLeft(2, '0');
+    return time.inHours == 0
+        ? '${time.inMinutes}:${two(time.inSeconds)}'
+        : '${time.inHours}:${two(time.inMinutes)}:${two(time.inSeconds)}';
+  }
 }

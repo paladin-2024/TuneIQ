@@ -7,6 +7,8 @@ import 'package:just_audio/just_audio.dart';
 class FakeAudio extends Fake implements AudioPlayer {
   final _states = StreamController<PlayerState>.broadcast();
   final urls = <String>[];
+  @override
+  double speed = 1;
 
   @override
   bool playing = false;
@@ -15,7 +17,7 @@ class FakeAudio extends Fake implements AudioPlayer {
   Duration position = Duration.zero;
 
   @override
-  Duration? get duration => const Duration(seconds: 30);
+  Duration? duration = const Duration(seconds: 30);
 
   @override
   Stream<PlayerState> get playerStateStream => _states.stream;
@@ -33,6 +35,7 @@ class FakeAudio extends Fake implements AudioPlayer {
     dynamic tag,
   }) async {
     urls.add(url);
+    position = initialPosition ?? Duration.zero;
     return duration;
   }
 
@@ -43,7 +46,11 @@ class FakeAudio extends Fake implements AudioPlayer {
   Future<void> pause() async => _set(false, ProcessingState.ready);
 
   @override
-  Future<void> seek(Duration? position, {int? index}) async {}
+  Future<void> seek(Duration? position, {int? index}) async =>
+      this.position = position!;
+
+  @override
+  Future<void> setSpeed(double speed) async => this.speed = speed;
 
   /// The song ran out.
   void finish() => _set(true, ProcessingState.completed);

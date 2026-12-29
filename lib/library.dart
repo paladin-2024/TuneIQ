@@ -55,6 +55,14 @@ class Library extends ChangeNotifier {
     _artists = [for (final a in read('artists')) Artist.fromJson(a)];
     _pickedSongs = [for (final s in read('picked_songs')) Song.fromJson(s)];
     _songs = [for (final s in read('songs')) Song.fromJson(s)];
+    _podcasts = [for (final p in read('podcasts')) Podcast.fromJson(p)];
+    _started = [
+      for (final s in read('started'))
+        (
+          episode: Episode.fromJson(s['episode']),
+          at: Duration(seconds: s['at']),
+        ),
+    ];
   }
 
   /// Oldest first. A new vote on a song replaces the one before.
@@ -196,6 +204,44 @@ class Library extends ChangeNotifier {
     _pickedSongs = songs;
     _save('artists', artists);
     _save('picked_songs', songs);
+  }
+
+  List<Podcast> _podcasts = [];
+
+  /// The podcasts the user follows, newest first.
+  List<Podcast> get podcasts => _podcasts;
+
+  bool follows(Podcast podcast) => _podcasts.any((p) => p.id == podcast.id);
+
+  void follow(Podcast podcast) {
+    _podcasts = follows(podcast)
+        ? [..._podcasts.where((p) => p.id != podcast.id)]
+        : [podcast, ..._podcasts];
+    _save('podcasts', _podcasts);
+  }
+
+  List<({Episode episode, Duration at})> _started = [];
+
+  /// Episodes the user has not finished and where they stopped, last heard
+  /// first.
+  List<({Episode episode, Duration at})> get started => _started;
+
+  Duration? placeIn(Song episode) =>
+      _started.where((s) => s.episode.id == episode.id).firstOrNull?.at;
+
+  /// Forgets an episode that has barely begun or is as good as over.
+  void keepPlace(Episode episode, Duration at, Duration length) {
+    final open =
+        at >= const Duration(seconds: 10) &&
+        at < length - const Duration(seconds: 20);
+    if (!open && placeIn(episode) == null) return;
+    _started = [
+      if (open) (episode: episode, at: at),
+      ..._started.where((s) => s.episode.id != episode.id).take(19),
+    ];
+    _save('started', [
+      for (final s in _started) {'episode': s.episode, 'at': s.at.inSeconds},
+    ]);
   }
 
   bool isSaved(Song song) => _songs.any((s) => s.id == song.id);

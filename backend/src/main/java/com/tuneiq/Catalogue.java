@@ -2,13 +2,9 @@ package com.tuneiq;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
-import java.time.Instant;
-import java.util.Collections;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,20 +17,10 @@ import tools.jackson.databind.JsonNode;
 /** Artists, songs, covers and 30-second previews from Deezer's public API (no key, non-commercial use). */
 @Service
 class Catalogue {
-    private static final Duration FRESH = Duration.ofMinutes(10);
-    private static final int CACHE_SIZE = 1000;
     private static final int TOO_MANY_REQUESTS = 4;
 
-    private record Cached(JsonNode body, Instant at) {
-    }
-
     private final RestClient http;
-    private final Map<String, Cached> cache = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Cached> eldest) {
-            return size() > CACHE_SIZE;
-        }
-    });
+    private final AnswerCache cache = new AnswerCache(Duration.ofMinutes(10));
 
     @Autowired
     Catalogue() {
@@ -45,7 +31,7 @@ class Catalogue {
         http = builder.baseUrl("https://api.deezer.com").build();
     }
 
-    private static JdkClientHttpRequestFactory requestFactory() {
+    static JdkClientHttpRequestFactory requestFactory() {
         var factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
         factory.setReadTimeout(Duration.ofSeconds(8));
@@ -142,14 +128,7 @@ class Catalogue {
     }
 
     private JsonNode get(String path, Object variable) {
-        var key = path + variable;
-        var cached = cache.get(key);
-        if (cached != null && cached.at.plus(FRESH).isAfter(Instant.now())) {
-            return cached.body;
-        }
-        var body = fetch(path, variable);
-        cache.put(key, new Cached(body, Instant.now()));
-        return body;
+        return cache.get(path + variable, () -> fetch(path, variable));
     }
 
     /** Deezer reports errors with status 200, and allows 50 requests in 5 seconds. */

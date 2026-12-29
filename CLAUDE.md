@@ -37,15 +37,20 @@ POST /taste/next {genres,votes}         {"song": Song|null}
 POST /playlists {votes,adventure}       {"your_sound","new_for_you","discover","hidden_gems","throwbacks": [Pick]}      400 without a loved vote
 POST /map {votes}                       {"stars": [Star], "you": Star|null}
 POST /blend {mine:{votes},theirs:{votes}}      {"songs": [Pick]}
+GET /podcasts/top/{topic}?country=rw   {"podcasts": [Podcast]}      404 if unknown; topics are the keys of TOPICS in MusicController
+GET /podcasts/search?query=     same      400 if blank
+GET /podcasts/{id}      {"podcast": Podcast, "episodes": [Episode]}
+Podcast: id, title, author, cover      Episode: id, title, podcast_id, podcast, cover, date, seconds, about, audio
 Vote: song_id, artist_id, artist, value (1 love, -1 no, -0.3 skipped early)      at most 500
 Pick: song, match (0 to 100), because (artist names)      Star: artist, x, y, known, match
 Artist: id, name, photo      Song: id, title, artist, artist_id, cover, playable
 ```
 
-Any of them answers 502 when Deezer cannot be reached. JSON is snake_case through `spring.jackson.property-naming-strategy`, not per-field annotations.
+Any of them answers 502 when Deezer or Apple cannot be reached. JSON is snake_case through `spring.jackson.property-naming-strategy`, not per-field annotations.
 
 **Backend**: there is no database.
 - `Catalogue` is the only class that calls Deezer. It caches answers for 10 minutes, except the radio (so a mix can be refreshed) and previews (their links expire within minutes, so never store them).
+- `Podcasts` is the only class that calls Apple (no key, about 20 requests a minute, cached for an hour). Apple labels its JSON as JavaScript, so it is parsed by hand.
 - `Mixer` takes turns between Deezer's artist radio and the `Recommender`'s picks, at most two songs per artist. For a song, the recommender compares that song; if the dataset does not have it, its artist.
 - `Taste` holds the artist vectors from `taste.bin.gz` and turns votes into a `Profile`: a Bayesian linear regression that gives a liking and a doubt for any vector. `match` turns a liking into a chance with numbers fitted in `model/train.py`, so change the file format in both places.
 - `Suggester` asks about the clip with the most doubt, makes the playlists, the map and the blend. The dial adds doubt to the score. Lists take turns between the loved artists (`share`), otherwise the most judged genre fills them all. Artists outside the model get the average vector of Deezer's similar artists.
@@ -54,7 +59,9 @@ Any of them answers 502 when Deezer cannot be reached. JSON is snake_case throug
 
 **Model** (`model/`, numpy only): `collect.py` reads ListenBrainz listening histories into the git-ignored `data/` (never store usernames there), `train.py` makes the vectors, tests them on unseen listeners and draws the map. Deezer data is not used for training.
 
-**App**: `library` (votes, picks, saved songs, the last playlists and the daily bets, in shared preferences) and `player` (just_audio, one preview at a time) are global `ChangeNotifier`s; widgets listen with `ListenableBuilder`, and tests replace them and `spotify`. `MyApp` shows `SplashPage` on every start (it takes over from the system splash, so its logo must match `logo_splash.xml` in size), `OnboardingPage` once, `TastePage` until something is loved, then `Shell`: four tabs, each with its own `Navigator`, above the mini player. Pages load through `Loader`, which reloads when its key changes and needs a `Skeleton` with the shape of the loaded page. A blend code (`lib/blend_code.dart`) holds a few judged artists and comes from a stranger, so it is read strictly. just_audio has no Linux or Windows support, so sound needs Android, iOS, macOS or web.
+**App**: `library` (votes, picks, saved songs, the last playlists and the daily bets, in shared preferences) and `player` (just_audio, one preview at a time) are global `ChangeNotifier`s; widgets listen with `ListenableBuilder`, and tests replace them and `spotify`. `MyApp` shows `SplashPage` on every start (it takes over from the system splash, so its logo must match `logo_splash.xml` in size), `OnboardingPage` once, `TastePage` until something is loved, then `Shell`: five tabs, each with its own `Navigator`, above the mini player. Pages load through `Loader`, which reloads when its key changes and needs a `Skeleton` with the shape of the loaded page. A blend code (`lib/blend_code.dart`) holds a few judged artists and comes from a stranger, so it is read strictly. just_audio has no Linux or Windows support, so sound needs Android, iOS, macOS or web.
+
+An `Episode` is a `Song`, so the player and mini player take both; it plays its own `audio` link, goes on from `library.placeIn`, and must never become a vote.
 
 **Spotify**: `lib/spotify.dart` calls Spotify from the app, not through the backend. It signs in with PKCE (no client secret; the redirect `tuneiq://spotify` is also in `AndroidManifest.xml` and the Spotify dashboard), looks each song up by title and artist, and makes a private playlist. The token is only kept in memory. The app ID is `SPOTIFY_CLIENT_ID` in `.env`, which git ignores: run and build with `--dart-define-from-file=.env`, and never put the ID in the code.
 
