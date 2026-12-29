@@ -10,7 +10,6 @@ import '../theme.dart';
 import '../widgets/artist_avatar.dart';
 import '../widgets/artwork.dart';
 import '../widgets/loader.dart';
-import '../widgets/logo.dart';
 import '../widgets/message.dart';
 import '../widgets/skeleton.dart';
 import 'collection_page.dart';
@@ -112,11 +111,15 @@ class _PickPageState extends State<PickPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 20),
+              padding: const EdgeInsets.fromLTRB(20, 12, 8, 6),
               child: Row(
                 children: [
-                  const Logo(size: 36),
-                  const Spacer(),
+                  Expanded(
+                    child: Text(
+                      widget.mix ? 'Make a mix' : 'What do you listen to?',
+                      style: display(29),
+                    ),
+                  ),
                   if (Navigator.canPop(context))
                     IconButton(
                       tooltip: 'Close',
@@ -136,11 +139,6 @@ class _PickPageState extends State<PickPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    widget.mix ? 'Make a mix' : 'What do you listen to?',
-                    style: display(29),
-                  ),
-                  const SizedBox(height: 10),
                   Text(
                     widget.mix
                         ? 'Pick up to $maxPicks artists or songs, and get a '
@@ -226,12 +224,7 @@ class _PickPageState extends State<PickPage> {
   Widget _grid(List<Artist> artists) => GridView.builder(
     padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-      maxCrossAxisExtent: 140,
-      childAspectRatio: 0.78,
-      crossAxisSpacing: 18,
-      mainAxisSpacing: 14,
-    ),
+    gridDelegate: ArtistAvatar.grid(context),
     itemCount: artists.length,
     itemBuilder: (context, i) => ArtistAvatar(
       artists[i],

@@ -170,21 +170,24 @@ class _CrateState extends State<_Crate> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                         // With large text the button goes to its own line.
-                        child: Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          runSpacing: 8,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 10,
-                              children: [
-                                const Logo(size: 30),
-                                Text('TuneIQ', style: display(20)),
-                              ],
-                            ),
-                            const _MakeMix(),
-                          ],
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            runSpacing: 8,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 10,
+                                children: [
+                                  const Logo(size: 30),
+                                  Text('TuneIQ', style: display(20)),
+                                ],
+                              ),
+                              const _MakeMix(),
+                            ],
+                          ),
                         ),
                       ),
                       _records(playing),

@@ -598,6 +598,11 @@ void main() {
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Your mixes'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Saved').last);
       await tester.pumpAndSettle();
       expect(find.text('Your mixes'), findsOneWidget);

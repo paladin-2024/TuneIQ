@@ -11,23 +11,26 @@ class MixRow extends StatelessWidget {
   const MixRow({super.key});
 
   @override
-  Widget build(BuildContext context) => library.mixes.isEmpty
-      ? const SizedBox()
-      : Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SectionTitle('Your mixes'),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 16,
-                children: [for (final mix in library.mixes) _MixTile(mix)],
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: library,
+    builder: (context, _) => library.mixes.isEmpty
+        ? const SizedBox()
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionTitle('Your mixes'),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 16,
+                  children: [for (final mix in library.mixes) _MixTile(mix)],
+                ),
               ),
-            ),
-          ],
-        );
+            ],
+          ),
+  );
 }
 
 class _MixTile extends StatelessWidget {

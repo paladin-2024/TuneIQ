@@ -20,6 +20,20 @@ class ArtistAvatar extends StatelessWidget {
     this.selected,
   });
 
+  /// Three in a row on a phone. The names need more room when the user has set
+  /// a larger text size.
+  static SliverGridDelegate grid(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width - 40;
+    final columns = (width / 158).ceil();
+    final photo = (width - 18 * (columns - 1)) / columns;
+    return SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: columns,
+      crossAxisSpacing: 18,
+      mainAxisSpacing: 14,
+      mainAxisExtent: photo + 12 + MediaQuery.textScalerOf(context).scale(20),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Semantics(
     selected: selected,
