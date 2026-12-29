@@ -108,6 +108,20 @@ class MusicController {
         return suggester.sky(votes(answers));
     }
 
+    record Pair(Answers mine, Answers theirs) {
+    }
+
+    record Blend(List<Suggester.Pick> songs) {
+    }
+
+    @PostMapping("/blend")
+    Blend blend(@RequestBody Pair pair) {
+        if (pair.mine() == null || pair.theirs() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give the votes of both");
+        }
+        return new Blend(suggester.blend(votes(pair.mine()), votes(pair.theirs())));
+    }
+
     private static List<Suggester.Vote> votes(Answers answers) {
         var votes = answers.votes() == null ? List.<Suggester.Vote>of() : answers.votes();
         if (votes.size() > MAX_VOTES || votes.stream().anyMatch(vote -> vote == null || vote.artist() == null)) {
