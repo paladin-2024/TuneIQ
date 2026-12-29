@@ -7,6 +7,7 @@ import gzip
 import json
 import struct
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +15,8 @@ import numpy as np
 DATA = Path(__file__).parent / "data" / "listeners.jsonl"
 OUTPUT = Path(__file__).parent.parent / "backend/src/main/resources/taste.bin.gz"
 MIN_LISTENERS = 5
-SIZE = 64
+SIZE = 128
+SIZES = (32, 64, 128)
 PICKS = 5  # what a new user tells the app
 MAPPED = 1500  # the best known artists, as stars on the map
 LIST = 30  # the length of a playlist
@@ -40,16 +42,23 @@ def load():
     return [names[a] for a in kept], plays
 
 
-def train(plays, size=SIZE, flatten=0.5, spread=0.5):
-    """Factorises the plays, with popular artists counting less and everyone counting the same."""
+def factorise(plays, flatten=0.5):
+    """The slow part, for vectors of any size: popular artists count less, and everyone counts the same."""
     listeners = (plays > 0).sum(0) + 1
     x = plays / listeners ** flatten
     x /= np.linalg.norm(x, axis=1, keepdims=True) + 1e-9
-    # Through the listeners' products: far smaller than the artists' ones.
-    values, u = np.linalg.eigh(x @ x.T)
-    values, u = values[::-1][:size], u[:, ::-1][:, :size]
-    singular = np.sqrt(np.maximum(values, 1e-9))
-    vectors = (x.T @ u) / singular * singular ** spread
+    # Only the strongest directions, from a random start that a few rounds pull towards them. All of them would take
+    # minutes for thousands of listeners.
+    u = np.random.default_rng(1).standard_normal((len(x), max(SIZES) + 40)).astype(np.float32)
+    for _ in range(8):
+        u, _ = np.linalg.qr(x @ (x.T @ u))
+    _, singular, directions = np.linalg.svd(u.T @ x, full_matrices=False)
+    return directions[:max(SIZES)].T, singular[:max(SIZES)]
+
+
+def train(factors, size=SIZE, spread=0.5):
+    directions, singular = factors
+    vectors = directions[:, :size] * singular[:size] ** spread
     return vectors / (np.linalg.norm(vectors, axis=1, keepdims=True) + 1e-9)
 
 
@@ -162,16 +171,20 @@ def main():
     print(f"{len(plays)} listeners, {len(names)} artists, testing on {len(test)} unseen listeners")
     popularity = (rest > 0).sum(0)
     scorers = {"popular": lambda picks: popularity}
-    for flatten in (0.3, 0.5, 0.7):
-        for size in (32, 64, 128):
-            if size < len(rest):
-                v = train(rest, size, flatten)
-                scorers[f"model {size}, {flatten}"] = lambda picks, v=v: v @ v[picks].mean(0)
+    flattens = (0.3, 0.5, 0.7)
+    with ThreadPoolExecutor() as threads:  # numpy works on one core, but lets others run beside it
+        everyone = threads.submit(factorise, plays)
+        factors = dict(zip(flattens, threads.map(lambda flatten: factorise(rest, flatten), flattens)))
+        everyone = everyone.result()
+    for flatten in flattens:
+        for size in SIZES:
+            v = train(factors[flatten], size)
+            scorers[f"model {size}, {flatten}"] = lambda picks, v=v: v @ v[picks].mean(0)
     for name, (hit, win, error, n) in evaluate(test, scorers, random).items():
         print(f"{name:16} right in {LIST}: {hit * LIST:4.1f} ± {error * LIST:.1f}   loved beats equally known: {win:.0%}")
-    meaning = calibrate(test, train(rest), random)
+    meaning = calibrate(test, train(factors[0.5]), random)
     if "--write" in sys.argv:
-        write(names, train(plays), plays, meaning)
+        write(names, train(everyone), plays, meaning)
 
 
 if __name__ == "__main__":
