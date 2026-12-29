@@ -1,30 +1,506 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:http/http.dart';
+import 'package:http/testing.dart';
+import 'package:music_recommendation_system_frontend/library.dart';
 import 'package:music_recommendation_system_frontend/main.dart';
+import 'package:music_recommendation_system_frontend/models.dart';
+import 'package:music_recommendation_system_frontend/player.dart';
+import 'package:music_recommendation_system_frontend/views/map_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_audio.dart';
+
+const tems = Artist(id: 1, name: 'Tems', photo: '');
+const queen = Artist(id: 2, name: 'Queen', photo: '');
+
+Song song(int id, String title, {bool playable = true}) => Song(
+  id: id,
+  title: title,
+  artist: 'Tems',
+  artistId: 1,
+  cover: '',
+  playable: playable,
+);
+
+final songs = [
+  song(10, 'Free Mind'),
+  song(11, 'Silent', playable: false),
+  song(12, 'Me & U'),
+];
+
+Map pick(Song song, int match) => {
+  'song': song,
+  'match': match,
+  'because': ['Queen'],
+};
+
+Map star(String artist, double x, double y) => {
+  'artist': artist,
+  'x': x,
+  'y': y,
+  'known': 0.5,
+  'match': 80,
+};
+
+/// Stands in for the backend; [broken] paths answer 502.
+MockClient backend({Set<String> broken = const {}, List<Request>? log}) =>
+    MockClient((request) async {
+      final path = request.url.path;
+      log?.add(request);
+      if (broken.any(path.startsWith)) return Response('', 502);
+      return Response.bytes(
+        utf8.encode(
+          jsonEncode(switch (path) {
+            _ when path.startsWith('/songs/') => {'url': 'https://x$path'},
+            _ when path.startsWith('/artists/') => {
+              'artist': tems,
+              'songs': songs,
+              'similar': [queen],
+            },
+            '/taste/next' => {
+              'song': song(
+                100 + (jsonDecode(request.body)['votes'] as List).length,
+                'Clip',
+              ),
+            },
+            '/playlists' => {
+              'your_sound': [for (final s in songs) pick(s, 90)],
+              'discover': [pick(song(13, 'Higher'), 70)],
+              'throwbacks': [],
+            },
+            '/map' => {
+              'stars': [star('Tems', 0, 0), star('Queen', 0.3, 0.2)],
+              'you': star('Tems', 0, 0),
+            },
+            '/search' when request.url.queryParameters['query'] == 'zzz' => {
+              'artists': [],
+              'songs': [],
+            },
+            _ => {
+              'artists': [tems, queen],
+              'songs': songs,
+            },
+          }),
+        ),
+        200,
+      );
+    });
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  late FakeAudio audio;
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    library = Library()..onboarded = true;
+    audio = FakeAudio();
+    player = Player(() => audio);
   });
+
+  Future<void> run(
+    WidgetTester tester,
+    Future<void> Function() body, {
+    MockClient? client,
+  }) => runWithClient(() async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    await body();
+  }, () => client ?? backend());
+
+  /// A playing record never settles.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  testWidgets('welcomes a new user once, then lets them pick', (tester) async {
+    library.onboarded = false;
+    await runWithClient(() async {
+      await tester.pumpWidget(const MyApp());
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('TuneIQ'), findsOneWidget);
+      expect(find.text('Get started'), findsNothing);
+      await settle(tester);
+      await tester.tap(find.text('Get started'));
+      await settle(tester);
+      expect(find.text('Judge by ear'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.text('Judge by ear'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await settle(tester);
+      await tester.tap(find.text('Next'));
+      await settle(tester);
+      await tester.tap(find.text('Find my taste'));
+      await settle(tester);
+      expect(find.text('What do you like?'), findsOneWidget);
+    }, () => backend());
+    final saved = Library();
+    await saved.load();
+    expect(saved.onboarded, isTrue);
+  });
+
+  testWidgets('the welcome works offline and can be skipped', (tester) async {
+    library.onboarded = false;
+    await runWithClient(() async {
+      await tester.pumpWidget(const MyApp());
+      await settle(tester);
+      await settle(tester);
+      await tester.tap(find.text('Get started'));
+      await settle(tester);
+      await tester.tap(find.text('Skip'));
+      await settle(tester);
+      expect(find.text('What do you like?'), findsOneWidget);
+    }, () => backend(broken: {'/'}));
+  });
+
+  testWidgets('a new user judges clips by ear and gets playlists', (
+    tester,
+  ) async {
+    final log = <Request>[];
+    await run(tester, client: backend(log: log), () async {
+      expect(find.text('Choose at least one'), findsOneWidget);
+      await tester.tap(find.text('Pop'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Play the clips'));
+      await settle(tester);
+      expect(player.song!.id, 100);
+      await tester.tap(find.text('Not sure, play another'));
+      await settle(tester);
+      expect(find.text('Clip 1 of 10'), findsOneWidget);
+      await tester.drag(find.text('Clip'), const Offset(-200, 0));
+      await settle(tester);
+      expect(find.text('Clip 2 of 10'), findsOneWidget);
+      await tester.drag(find.text('Clip'), const Offset(40, 0));
+      await settle(tester);
+      expect(find.text('Clip 2 of 10'), findsOneWidget);
+      for (var i = 0; i < 9; i++) {
+        await tester.tap(find.text('Love it'));
+        await settle(tester);
+      }
+      expect(find.text('Your sound'), findsOneWidget);
+      expect(player.song, isNull);
+      final asked = jsonDecode(
+        log.lastWhere((r) => r.url.path == '/playlists').body,
+      )['votes'];
+      expect(asked.map((v) => v['value']), [
+        0,
+        -1,
+        for (var i = 0; i < 9; i++) 1,
+      ]);
+    });
+    final saved = Library();
+    await saved.load();
+    expect(saved.genres, ['pop']);
+    expect(saved.votes, hasLength(11));
+    expect(saved.playlists!['your_sound'], hasLength(3));
+    expect(saved.outdated, isFalse);
+  });
+
+  testWidgets('a failed clip keeps the answers', (tester) async {
+    final broken = <String>{};
+    await run(tester, client: backend(broken: broken), () async {
+      await tester.tap(find.text('Pop'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Play the clips'));
+      await settle(tester);
+      broken.add('/taste');
+      // The next clip was ready before the connection went.
+      await tester.tap(find.text('Love it'));
+      await settle(tester);
+      expect(find.text('Clip'), findsOneWidget);
+      await tester.tap(find.text('Love it'));
+      await settle(tester);
+      expect(find.text('Can’t reach the music'), findsOneWidget);
+      broken.clear();
+      await tester.tap(find.text('Try again'));
+      await settle(tester);
+      expect(find.text('Clip 3 of 10'), findsOneWidget);
+    });
+  });
+
+  testWidgets('judging a song offers new playlists and keeps the score', (
+    tester,
+  ) async {
+    library.pick([tems]);
+    await run(tester, () async {
+      expect(find.text('Update'), findsNothing);
+      await tester.tap(find.byTooltip('Save Free Mind'));
+      await tester.pumpAndSettle();
+      expect(library.score, (right: 1, total: 1));
+      await tester.tap(find.text('Update'));
+      await tester.pumpAndSettle();
+      expect(find.text('Update'), findsNothing);
+      await tester.tap(find.byTooltip('Play all'));
+      await settle(tester);
+      await tester.tap(find.text('Free Mind').last);
+      await settle(tester);
+      expect(find.text('Because you love Queen'), findsOneWidget);
+      await tester.tap(find.byTooltip('Not for me'));
+      await settle(tester);
+      expect(library.score, (right: 0, total: 1));
+      expect(library.isSaved(songs.first), isFalse);
+      expect(player.song!.title, 'Me & U');
+      await tester.tap(find.byTooltip('Close the player'));
+      await settle(tester);
+      await tester.tap(find.text('Taste'));
+      await settle(tester);
+      expect(find.text('Still learning'), findsOneWidget);
+    });
+  });
+
+  testWidgets('an early skip counts a little, and never over a judgement', (
+    tester,
+  ) async {
+    library.pick([tems]);
+    await run(tester, () async {
+      await tester.tap(find.byTooltip('Play all'));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Next song'));
+      await settle(tester);
+      expect(library.opinion(songs.first), Vote.skip);
+      expect(library.score.total, 0);
+      library.vote(songs.first, Vote.love);
+      library.vote(songs.first, Vote.skip);
+      expect(library.opinion(songs.first), Vote.love);
+    });
+  });
+
+  testWidgets('the old playlists stay when an update fails', (tester) async {
+    final broken = <String>{};
+    library.pick([tems]);
+    await run(tester, client: backend(broken: broken), () async {
+      broken.add('/playlists');
+      await tester.tap(find.byTooltip('Save Free Mind'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Update'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('Couldn’t update'), findsOneWidget);
+      expect(find.text('Your sound'), findsOneWidget);
+    });
+  });
+
+  testWidgets('flips through the playlists', (tester) async {
+    library.pick([tems]);
+    await run(tester, () async {
+      await tester.drag(find.byType(PageView), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Discover'), findsOneWidget);
+      expect(find.text('Higher'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a star on the map plays', (tester) async {
+    library.pick([tems]);
+    await run(tester, () async {
+      await tester.tap(find.text('Taste'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Your place in music'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getCenter(find.byType(MapPage)));
+      await tester.pumpAndSettle();
+      expect(find.text('You love them'), findsOneWidget);
+      await tester.tap(find.byTooltip('Play Tems'));
+      await settle(tester);
+      expect(player.song!.title, 'Free Mind');
+      await tester.tap(find.byTooltip('Close'));
+      await settle(tester);
+      player.stop();
+    });
+  });
+
+  testWidgets('a pick can be taken out again, and five is the most', (
+    tester,
+  ) async {
+    library.pick([
+      for (var i = 20; i < 25; i++) Artist(id: i, name: 'A$i', photo: ''),
+    ]);
+    await run(tester, () async {
+      await tester.tap(find.text('Taste'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Artists and songs you love'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Queen'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('That’s 5'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      await tester.tap(find.byTooltip('Take out A20'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Take out A20'), findsNothing);
+    });
+  });
+
+  testWidgets(
+    'plays the mix, skips songs without a preview, goes on by itself',
+    (tester) async {
+      library.pick([tems]);
+      await run(tester, () async {
+        await tester.tap(find.byTooltip('Play all'));
+        await settle(tester);
+        expect(player.song!.title, 'Free Mind');
+        expect(find.byTooltip('Pause'), findsNWidgets(2));
+        audio.finish();
+        await settle(tester);
+        expect(player.song!.title, 'Me & U');
+        expect(audio.urls.last, 'https://x/songs/12/preview');
+        audio.finish();
+        await settle(tester);
+        expect(player.playing, isFalse);
+      });
+    },
+  );
+
+  testWidgets('the player opens the artist, and back returns home', (
+    tester,
+  ) async {
+    library.pick([tems]);
+    await run(tester, () async {
+      await tester.tap(find.byTooltip('Play all'));
+      await settle(tester);
+      await tester.tap(find.text('Free Mind').last);
+      await settle(tester);
+      expect(find.text('Preview from Deezer'), findsOneWidget);
+      await tester.tap(find.text('Tems').last);
+      await settle(tester);
+      expect(find.text('Similar artists'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.text('Your sound'), findsOneWidget);
+    });
+  });
+
+  testWidgets('searches, saves a song and mixes from the saved ones', (
+    tester,
+  ) async {
+    library.pick([tems]);
+    await run(tester, () async {
+      await tester.tap(find.text('Search').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'free');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Save Free Mind'));
+      await tester.tap(find.text('Saved').last);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Remove Free Mind'), findsOneWidget);
+      await tester.tap(find.text('Make a mix from these'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mix from your saved songs'), findsOneWidget);
+    });
+  });
+
+  testWidgets('says so when nothing matches', (tester) async {
+    library.pick([tems]);
+    await run(tester, () async {
+      await tester.tap(find.text('Search').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('No match for “zzz”'), findsOneWidget);
+    });
+  });
+
+  testWidgets('offers to try again when the backend fails', (tester) async {
+    final broken = {'/playlists'};
+    library.pick([tems]);
+    await run(tester, client: backend(broken: broken), () async {
+      expect(find.text('Can’t reach the music'), findsOneWidget);
+      broken.clear();
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your sound'), findsOneWidget);
+    });
+  });
+
+  testWidgets('says so when a preview fails, and play tries again', (
+    tester,
+  ) async {
+    final broken = {'/songs/'};
+    library.pick([tems]);
+    await run(tester, client: backend(broken: broken), () async {
+      await tester.tap(find.byTooltip('Play all'));
+      await settle(tester);
+      expect(find.text('Couldn’t play this one'), findsOneWidget);
+      broken.clear();
+      await tester.tap(find.byTooltip('Play'));
+      await settle(tester);
+      expect(player.playing, isTrue);
+    });
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('is accessible in ${brightness.name} mode', (tester) async {
+      final handle = tester.ensureSemantics();
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      Future<void> check() async {
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      }
+
+      await run(tester, () async {
+        await check();
+        await tester.tap(find.text('Pop'));
+        await tester.pumpAndSettle();
+        await check();
+        await tester.tap(find.text('Play the clips'));
+        await settle(tester);
+        await check();
+        player.stop();
+        library.pick([tems, queen]);
+        await settle(tester);
+        await tester.tap(find.byTooltip('Save Free Mind'));
+        await tester.tap(find.byTooltip('Play all'));
+        await settle(tester);
+        await check();
+        for (final tab in ['Search', 'Taste', 'Saved']) {
+          await tester.tap(find.text(tab).last);
+          await settle(tester);
+          await check();
+        }
+        await tester.tap(find.text('Taste').last);
+        await settle(tester);
+        for (final page in [
+          'Your place in music',
+          'Artists and songs you love',
+        ]) {
+          await tester.ensureVisible(find.text(page));
+          await settle(tester);
+          await tester.tap(find.text(page));
+          await settle(tester);
+          await check();
+          await tester.tap(find.byTooltip('Close'));
+          await settle(tester);
+        }
+        await tester.tap(find.text('Free Mind').last);
+        await settle(tester);
+        await check();
+      });
+      library = Library();
+      await runWithClient(() async {
+        await tester.pumpWidget(MyApp(key: UniqueKey()));
+        await settle(tester);
+        await settle(tester);
+        await check();
+        for (final button in ['Get started', 'Next', 'Next']) {
+          await tester.tap(find.text(button));
+          await settle(tester);
+          await check();
+        }
+      }, () => backend());
+      handle.dispose();
+    });
+  }
 }
