@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
+import 'home_widgets.dart';
 import 'library.dart';
 import 'theme.dart';
 import 'views/onboarding_page.dart';
@@ -17,6 +19,9 @@ Future<void> main() async {
     androidNotificationIcon: 'drawable/logo_notification',
     androidNotificationOngoing: true,
   );
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    HomeWidgets().start();
+  }
   runApp(const MyApp());
 }
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_bet_about"
+    android:initialLayout="@layout/widget_bet"
+    android:minWidth="130dp"
+    android:minHeight="130dp"
+    android:previewImage="@mipmap/ic_launcher"
+    android:previewLayout="@layout/widget_bet"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="3600000"
+    android:widgetCategory="home_screen" />

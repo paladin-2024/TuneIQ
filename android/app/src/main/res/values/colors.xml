@@ -3,4 +3,6 @@
     <color name="logo_background">#1C1D20</color>
     <color name="surface">#F2F2F2</color>
     <color name="logo_record">#1C1D20</color>
+    <color name="on_surface_variant">#5A5C62</color>
+    <color name="surface_container_high">#DFE0E2</color>
 </resources>
