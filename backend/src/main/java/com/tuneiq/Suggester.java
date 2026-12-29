@@ -1,0 +1,266 @@
+package com.tuneiq;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Function;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
+
+/** Chooses songs for someone from their votes. The votes come with every request: nothing about anyone is kept here. */
+@Service
+class Suggester {
+    /** Artists the taste model does not have cost a catalogue request each. */
+    private static final int LOOKUPS = 6;
+
+    /** @param value 1 for love, -1 for not for me, and less for weaker signs such as a skip */
+    record Vote(long songId, long artistId, String artist, double value) {
+    }
+
+    /** @param match 0 to 100, @param because the loved artists that speak most for it */
+    record Pick(Song song, int match, List<String> because) {
+    }
+
+    record Playlists(List<Pick> yourSound, List<Pick> newForYou, List<Pick> discover, List<Pick> hiddenGems,
+            List<Pick> throwbacks) {
+    }
+
+    private static final int PLAYLIST_SIZE = 20;
+    private static final int SONGS_PER_ARTIST = 2;
+    private static final int NEAR_ARTISTS = 12;
+
+    private final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
+    private final Catalogue catalogue;
+    private final Taste taste;
+
+    Suggester(Catalogue catalogue, Taste taste) {
+        this.catalogue = catalogue;
+        this.taste = taste;
+    }
+
+    /** The song whose answer teaches the most, leaning towards what the person may like; none when all were heard. */
+    Optional<Song> next(List<String> sources, List<Vote> votes) {
+        var profile = profile(votes);
+        var heard = votes.stream().map(Vote::artistId).collect(Collectors.toSet());
+        Song best = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
+        var pools = parallel(sources, source -> List.of(catalogue.sourceSongs(source)));
+        var candidates = interleave(pools).stream()
+                .filter(song -> song.playable() && heard.add(song.artistId())).toList();
+        var placed = vectors(Stream.concat(
+                candidates.stream().filter(song -> taste.find(song.artist()).isPresent()),
+                candidates.stream().filter(song -> taste.find(song.artist()).isEmpty()).limit(LOOKUPS)).toList());
+        for (var song : candidates) {
+            var vector = placed.get(song.artistId());
+            if (vector == null) {
+                continue;
+            }
+            double score = profile.doubt(vector) + 0.3 * profile.liking(vector);
+            if (score > bestScore + 1e-6) {
+                best = song;
+                bestScore = score;
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
+    /** @param match 0 to 100 */
+    record Star(String artist, float x, float y, float known, int match) {
+    }
+
+    /** @param you the star in the middle of what the person would love most; null without votes */
+    record Sky(List<Star> stars, Star you) {
+    }
+
+    Sky sky(List<Vote> votes) {
+        var profile = profile(votes);
+        Function<Taste.Known, Star> star = artist -> new Star(artist.name(), artist.x(), artist.y(), artist.known(),
+                taste.match(profile.liking(artist.vector())));
+        var stars = taste.best(artist -> artist.onMap() ? artist.known() : Double.NEGATIVE_INFINITY, Integer.MAX_VALUE)
+                .stream().map(star).toList();
+        if (votes.stream().noneMatch(vote -> vote.value() > 0)) {
+            return new Sky(stars, null);
+        }
+        var favourites = taste.best(artist -> artist.onMap() ? profile.liking(artist.vector())
+                : Double.NEGATIVE_INFINITY, 15);
+        // Not their average: between two tastes there may be nothing.
+        var middle = favourites.stream().min(Comparator.comparingDouble(a -> favourites.stream()
+                .mapToDouble(b -> Math.hypot(a.x() - b.x(), a.y() - b.y())).sum()));
+        return new Sky(stars, middle.map(star).orElse(null));
+    }
+
+    private static Stream<Artist> loved(List<Vote> votes) {
+        return votes.reversed().stream().filter(vote -> vote.value() > 0)
+                .map(vote -> new Artist(vote.artistId(), vote.artist(), "")).distinct();
+    }
+
+    /** Five playlists, closest match first, that share no song. A list is shorter, or empty, when little fits it. */
+    Playlists playlists(List<Vote> votes, double adventure) {
+        var profile = profile(votes);
+        ToDoubleFunction<float[]> score = v -> profile.liking(v) + Math.clamp(adventure, 0, 1) * 0.6 * profile.doubt(v);
+        var judged = votes.stream().map(vote -> Names.plain(vote.artist())).collect(Collectors.toSet());
+        var loved = loved(votes).limit(5).toList();
+
+        ToDoubleFunction<Taste.Known> unjudged = artist -> judged.contains(Names.plain(artist.name()))
+                ? Double.NEGATIVE_INFINITY : score.applyAsDouble(artist.vector());
+        var near = lookUp(share(taste.best(unjudged, NEAR_ARTISTS * 12),
+                artist -> profile.main(artist.vector())).limit(NEAR_ARTISTS).toList());
+        double rare = taste.fame(0.5);
+        var unknown = lookUp(share(taste.best(artist -> artist.known() > rare
+                ? Double.NEGATIVE_INFINITY : unjudged.applyAsDouble(artist), NEAR_ARTISTS * 6),
+                artist -> profile.main(artist.vector())).limit(NEAR_ARTISTS / 2).toList());
+
+        var radio = songs(loved, artist -> catalogue.radio(artist.id()));
+        var discover = songs(near, this::ownSongs);
+        var gems = songs(unknown, this::ownSongs);
+        var both = Stream.concat(loved.stream().limit(4), near.stream()).limit(8).toList();
+        var today = LocalDate.now();
+        var fresh = songs(both, artist -> released(artist, today.minusYears(1).toString(), "9999"));
+        var old = songs(both, artist -> released(artist, "1900", today.minusYears(15).toString()));
+
+        // The lists with the fewest candidates choose first.
+        var used = votes.stream().map(Vote::songId).collect(Collectors.toCollection(HashSet::new));
+        var vectors = vectors(Stream.of(radio, fresh, old, gems, discover).flatMap(List::stream).toList());
+        int least = (int) (60 - 40 * Math.clamp(adventure, 0, 1));
+        Function<List<Song>, List<Pick>> choose = songs -> choose(songs, profile, score, least, vectors, used);
+        var throwbacks = choose.apply(old);
+        var newest = choose.apply(fresh);
+        var hidden = choose.apply(gems);
+        var found = choose.apply(discover);
+        return new Playlists(choose.apply(radio), newest, found, hidden, throwbacks);
+    }
+
+    /**
+     * Takes turns between the loved artists each item goes back to, best first. Otherwise the taste someone voted on
+     * most fills every list: with three loved rappers and three Afrobeats singers, all of it was rap.
+     */
+    private static <T> Stream<T> share(List<T> best, Function<T, Integer> reason) {
+        var groups = best.stream().collect(Collectors.groupingBy(reason, LinkedHashMap::new, Collectors.toList()));
+        int longest = groups.values().stream().mapToInt(List::size).max().orElse(0);
+        return IntStream.range(0, longest).boxed().flatMap(i -> groups.values().stream()
+                .filter(group -> i < group.size()).map(group -> group.get(i)));
+    }
+
+    private Map<Long, float[]> vectors(List<Song> songs) {
+        var artists = songs.stream().collect(Collectors.toMap(Song::artistId, Song::artist, (a, b) -> a));
+        return parallel(List.copyOf(artists.entrySet()), artist -> vector(artist.getKey(), artist.getValue())
+                .map(vector -> Map.entry(artist.getKey(), vector)).stream().toList())
+                .stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    private List<Pick> choose(List<Song> songs, Taste.Profile profile,
+            ToDoubleFunction<float[]> score, int least, Map<Long, float[]> vectors, Set<Long> used) {
+        record Scored(Song song, float[] vector) {
+        }
+        var perArtist = new HashMap<Long, Integer>();
+        var titles = new HashSet<String>();
+        var best = songs.stream().filter(song -> song.playable() && vectors.containsKey(song.artistId()))
+                .map(song -> new Scored(song, vectors.get(song.artistId())))
+                .filter(scored -> taste.match(profile.liking(scored.vector)) >= least)
+                .sorted(Comparator.comparingDouble(scored -> -score.applyAsDouble(scored.vector))).toList();
+        return share(best, scored -> profile.main(scored.vector))
+                .filter(scored -> perArtist.getOrDefault(scored.song.artistId(), 0) < SONGS_PER_ARTIST
+                        && !used.contains(scored.song.id())
+                        && titles.add(Names.plain(scored.song.title()) + "/" + scored.song.artistId()))
+                .peek(scored -> perArtist.merge(scored.song.artistId(), 1, Integer::sum))
+                .limit(PLAYLIST_SIZE)
+                .peek(scored -> used.add(scored.song.id()))
+                .map(scored -> new Pick(scored.song, taste.match(profile.liking(scored.vector)),
+                        profile.reasons(scored.vector).stream().map(i -> profile.name(i)).distinct().limit(2).toList()))
+                .toList();
+    }
+
+    /** Not the ones where the artist is a guest of somebody better known. */
+    private List<Song> ownSongs(Artist artist) {
+        return catalogue.topSongs(artist.id()).stream().filter(song -> song.artistId() == artist.id()).limit(4).toList();
+    }
+
+    /** The first songs of the artist's latest release between the dates, or of the first of old ones. */
+    private List<Song> released(Artist artist, String from, String to) {
+        return catalogue.releases(artist.id()).stream()
+                .filter(release -> release.date().compareTo(from) >= 0 && release.date().compareTo(to) <= 0)
+                .max(Comparator.comparing(Catalogue.Release::date))
+                .map(release -> catalogue.songs(release).stream().filter(song -> song.artistId() == artist.id())
+                        .limit(4).toList()).orElse(List.of());
+    }
+
+    private List<Artist> lookUp(List<Taste.Known> artists) {
+        return parallel(artists, artist -> catalogue.searchArtists(artist.name()).stream()
+                .filter(found -> Names.same(found.name(), artist.name())).limit(1).toList());
+    }
+
+    private List<Song> songs(List<Artist> artists, Function<Artist, List<Song>> source) {
+        return parallel(artists, source);
+    }
+
+    /** One failed request is no reason to lose the playlists, but all of them are. */
+    private <T, R> List<R> parallel(List<T> items, Function<T, List<R>> task) {
+        var futures = items.stream().map(item -> CompletableFuture.supplyAsync(() -> task.apply(item), threads)).toList();
+        var results = new ArrayList<R>();
+        RestClientException failure = null;
+        int failures = 0;
+        for (var future : futures) {
+            try {
+                results.addAll(future.join());
+            } catch (CompletionException e) {
+                if (!(e.getCause() instanceof RestClientException cause)) {
+                    throw e;
+                }
+                failure = cause;
+                failures++;
+            }
+        }
+        if (failure != null && failures == items.size()) {
+            throw failure;
+        }
+        return results;
+    }
+
+    Taste.Profile profile(List<Vote> votes) {
+        return taste.profile(votes.stream().flatMap(vote -> vector(vote.artistId(), vote.artist())
+                .map(vector -> new Taste.Opinion(vote.artist(), vector, Math.clamp(vote.value(), -1, 1))).stream()).toList());
+    }
+
+    private Optional<float[]> vector(long artistId, String artist) {
+        return taste.find(artist).map(Taste.Known::vector).or(() -> fromSimilar(artistId));
+    }
+
+    /** An artist few people log is placed among the similar ones Deezer names. */
+    private Optional<float[]> fromSimilar(long artistId) {
+        try {
+            return Taste.middle(catalogue.similarArtists(artistId).stream()
+                    .flatMap(artist -> taste.find(artist.name()).stream()).map(Taste.Known::vector).toList());
+        } catch (RestClientException e) {
+            return Optional.empty(); // one unplaced artist is no reason to fail
+        }
+    }
+
+    /** One song from each list in turn, so no genre waits for another to end. */
+    private static List<Song> interleave(List<List<Song>> lists) {
+        var result = new ArrayList<Song>();
+        int longest = lists.stream().mapToInt(List::size).max().orElse(0);
+        for (int i = 0; i < longest; i++) {
+            for (var list : lists) {
+                if (i < list.size()) {
+                    result.add(list.get(i));
+                }
+            }
+        }
+        return result;
+    }
+}

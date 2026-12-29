@@ -6,6 +6,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -15,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 class MusicController {
     private static final int MAX_MIX_SEEDS = 5;
+    private static final int MAX_VOTES = 500;
 
     /** Deezer's chart, and playlists its editors keep up to date. Its own artists-by-genre list ignores the genre. */
     private static final Map<String, String> GENRES = Map.ofEntries(
@@ -42,12 +45,22 @@ class MusicController {
     record Preview(String url) {
     }
 
+    /** @param adventure 0 for familiar, also when left out, to 1 for surprising */
+    record Answers(List<String> genres, List<Suggester.Vote> votes, Double adventure) {
+    }
+
+    /** @param song null when there is nothing left to ask */
+    record Question(Song song) {
+    }
+
     private final Catalogue catalogue;
     private final Mixer mixer;
+    private final Suggester suggester;
 
-    MusicController(Catalogue catalogue, Mixer mixer) {
+    MusicController(Catalogue catalogue, Mixer mixer, Suggester suggester) {
         this.catalogue = catalogue;
         this.mixer = mixer;
+        this.suggester = suggester;
     }
 
     @GetMapping("/search")
@@ -70,6 +83,37 @@ class MusicController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown genre");
         }
         return source;
+    }
+
+    /** The next song of the taste test. */
+    @PostMapping("/taste/next")
+    Question next(@RequestBody Answers answers) {
+        var genres = answers.genres() == null || answers.genres().isEmpty() ? List.of("popular") : answers.genres();
+        var sources = genres.stream().distinct().map(MusicController::source).toList();
+        return new Question(suggester.next(sources, votes(answers)).orElse(null));
+    }
+
+    @PostMapping("/playlists")
+    Suggester.Playlists playlists(@RequestBody Answers answers) {
+        var votes = votes(answers);
+        if (votes.stream().noneMatch(vote -> vote.value() > 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give at least one loved song");
+        }
+        return suggester.playlists(votes, answers.adventure() == null ? 0 : answers.adventure());
+    }
+
+    /** The artists as stars, for the taste map. */
+    @PostMapping("/map")
+    Suggester.Sky map(@RequestBody Answers answers) {
+        return suggester.sky(votes(answers));
+    }
+
+    private static List<Suggester.Vote> votes(Answers answers) {
+        var votes = answers.votes() == null ? List.<Suggester.Vote>of() : answers.votes();
+        if (votes.size() > MAX_VOTES || votes.stream().anyMatch(vote -> vote == null || vote.artist() == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give up to " + MAX_VOTES + " votes with an artist");
+        }
+        return votes;
     }
 
     @GetMapping("/artists/{id}")
