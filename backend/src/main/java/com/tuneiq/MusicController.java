@@ -1,6 +1,7 @@
 package com.tuneiq;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -33,6 +34,25 @@ class MusicController {
             Map.entry("blues", "/playlist/1767932902"),
             Map.entry("latin", "/playlist/1273315391"));
 
+    /** The app's topics, by Apple's numbers for them. */
+    private static final Map<String, String> TOPICS = Map.ofEntries(
+            Map.entry("all", ""),
+            Map.entry("news", "1489"),
+            Map.entry("comedy", "1303"),
+            Map.entry("society", "1324"),
+            Map.entry("business", "1321"),
+            Map.entry("true-crime", "1488"),
+            Map.entry("sports", "1545"),
+            Map.entry("health", "1512"),
+            Map.entry("religion", "1314"),
+            Map.entry("history", "1487"),
+            Map.entry("education", "1304"),
+            Map.entry("technology", "1318"),
+            Map.entry("music", "1310"));
+
+    record Shows(List<Podcasts.Podcast> podcasts) {
+    }
+
     record Listing(List<Artist> artists, List<Song> songs) {
     }
 
@@ -56,11 +76,13 @@ class MusicController {
     private final Catalogue catalogue;
     private final Mixer mixer;
     private final Suggester suggester;
+    private final Podcasts podcasts;
 
-    MusicController(Catalogue catalogue, Mixer mixer, Suggester suggester) {
+    MusicController(Catalogue catalogue, Mixer mixer, Suggester suggester, Podcasts podcasts) {
         this.catalogue = catalogue;
         this.mixer = mixer;
         this.suggester = suggester;
+        this.podcasts = podcasts;
     }
 
     @GetMapping("/search")
@@ -147,6 +169,32 @@ class MusicController {
     @GetMapping("/songs/{id}/preview")
     Preview preview(@PathVariable long id) {
         return new Preview(catalogue.preview(id));
+    }
+
+    /** @param country the listener's, as two letters */
+    @GetMapping("/podcasts/top/{topic}")
+    Shows topPodcasts(@PathVariable String topic, @RequestParam(defaultValue = "us") String country) {
+        var genre = TOPICS.get(topic);
+        if (genre == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown topic");
+        }
+        if (!country.matches("[A-Za-z]{2}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "country is two letters");
+        }
+        return new Shows(podcasts.top(genre, country.toLowerCase(Locale.ROOT)));
+    }
+
+    @GetMapping("/podcasts/search")
+    Shows searchPodcasts(@RequestParam String query) {
+        if (query.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "query is required");
+        }
+        return new Shows(podcasts.search(query.trim()));
+    }
+
+    @GetMapping("/podcasts/{id}")
+    Podcasts.Show podcast(@PathVariable long id) {
+        return podcasts.show(id);
     }
 
     @ExceptionHandler(RestClientException.class)
