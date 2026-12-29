@@ -63,6 +63,8 @@ Any of them answers 502 when Deezer or Apple cannot be reached. JSON is snake_ca
 
 An `Episode` is a `Song`, so the player and mini player take both; it plays its own `audio` link, goes on from `library.placeIn`, and must never become a vote.
 
+`just_audio_background` keeps audio going with the screen locked: every source needs a `MediaItem` tag, and there can only be one `AudioPlayer`. `lib/home_widgets.dart` sends the player and the bet to the Android widgets (`Widgets.java`), which keep the last state for when the app is closed. Icons named only in Dart must be listed in `res/raw/keep.xml`, or the release build drops them.
+
 **Spotify**: `lib/spotify.dart` calls Spotify from the app, not through the backend. It signs in with PKCE (no client secret; the redirect `tuneiq://spotify` is also in `AndroidManifest.xml` and the Spotify dashboard), looks each song up by title and artist, and makes a private playlist. The token is only kept in memory. The app ID is `SPOTIFY_CLIENT_ID` in `.env`, which git ignores: run and build with `--dart-define-from-file=.env`, and never put the ID in the code.
 
 **Design**: greys, so the covers bring the colour, with one accent: the logo's gold (`tertiary` for text, `gold` for fills). Use `display()` from `lib/theme.dart` for headlines, `hugeicons` for icons (`filled()` for solid ones) and the "premium" 3D icons from 3dicons.co (CC0) in `assets/icons3d/`. Text on a `Backdrop` must be `onSurface`. The logo is drawn in `lib/widgets/logo.dart`, `assets/logo.svg` and `android/app/src/main/res/drawable/logo_*.xml`; the PNG icons are renders of the SVG.

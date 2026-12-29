@@ -92,6 +92,9 @@ class Library extends ChangeNotifier {
 
   Song? get bet => _bets.lastOrNull?.song;
 
+  /// Such as 2026-12-29.
+  String? get betDay => _bets.lastOrNull?.day;
+
   /// How many bets in a row the app won, not counting an open one.
   int get betStreak => _bets.reversed
       .map((bet) => opinion(bet.song))

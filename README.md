@@ -10,6 +10,7 @@ Choose your genres and judge ten short clips. The app then makes five playlists:
 - **Taste map.** The best known artists as stars, with you among them.
 - **Blend.** Scan a friend's code and get a playlist you should both like.
 - **Podcasts.** Charts by topic and search, with whole episodes that go on where you stopped, at the speed you like.
+- **Home screen widgets** (Android). What is playing with a play button, and today's bet.
 - **Search, saved songs and Spotify.** Play 30-second previews of any song and add any playlist to your Spotify.
 
 Artists, songs, covers and previews come from [Deezer's public API](https://developers.deezer.com/api), which needs no key but does need an internet connection. Podcasts come from Apple's public directory, and episodes play straight from their publisher.
