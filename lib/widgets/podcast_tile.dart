@@ -20,7 +20,7 @@ class PodcastTile extends StatelessWidget {
       crossAxisCount: columns,
       crossAxisSpacing: 16,
       mainAxisSpacing: 20,
-      mainAxisExtent: cover + 14 + MediaQuery.textScalerOf(context).scale(62),
+      mainAxisExtent: cover + 12 + MediaQuery.textScalerOf(context).scale(40),
     );
   }
 
@@ -43,7 +43,7 @@ class PodcastTile extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             podcast.title,
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 15,
