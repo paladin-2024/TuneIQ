@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 
 import 'library.dart';
 import 'theme.dart';
@@ -10,6 +11,12 @@ import 'views/taste_page.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await library.load();
+  await JustAudioBackground.init(
+    androidNotificationChannelId: 'tuneiq.audio',
+    androidNotificationChannelName: 'Now playing',
+    androidNotificationIcon: 'drawable/logo_notification',
+    androidNotificationOngoing: true,
+  );
   runApp(const MyApp());
 }
 

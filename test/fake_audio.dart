@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 
 /// An [AudioPlayer] that only remembers what it was told.
 class FakeAudio extends Fake implements AudioPlayer {
   final _states = StreamController<PlayerState>.broadcast();
   final urls = <String>[];
+  MediaItem? tag;
   @override
   double speed = 1;
 
@@ -35,6 +37,7 @@ class FakeAudio extends Fake implements AudioPlayer {
     dynamic tag,
   }) async {
     urls.add(url);
+    this.tag = tag;
     position = initialPosition ?? Duration.zero;
     return duration;
   }
