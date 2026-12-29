@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only Dart names this icon, so the release build would drop it. -->
+<!-- Only Dart names these icons, so the release build would drop them, and Android shows no music controls without. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/logo_notification" />
+    tools:keep="@drawable/logo_notification,@drawable/audio_service_*" />

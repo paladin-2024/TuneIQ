@@ -473,7 +473,6 @@ void main() {
       await tester.tap(find.text('First one'));
       await settle(tester);
       expect(audio.urls.last, 'https://x/1000.mp3');
-      expect(audio.tag!.title, 'First one');
       audio.position = const Duration(minutes: 3);
       await tester.tap(find.byTooltip('30 seconds forward'));
       expect(audio.position, const Duration(minutes: 3, seconds: 30));

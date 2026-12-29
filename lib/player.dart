@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 
 import 'api.dart';
 import 'library.dart';
@@ -29,6 +28,7 @@ class Player extends ChangeNotifier {
   bool get hasNext => _index + 1 < _queue.length;
   bool get hasPrevious => _index > 0;
   Stream<Duration> get position => _audio.positionStream;
+  Duration get at => _audio.position;
   Duration get duration =>
       _audio.duration ??
       switch (song) {
@@ -111,7 +111,10 @@ class Player extends ChangeNotifier {
 
   Future<void> previous() async => hasPrevious ? _start(_index - 1) : null;
 
-  Future<void> seek(Duration position) => _audio.seek(position);
+  Future<void> seek(Duration position) async {
+    await _audio.seek(position);
+    notifyListeners();
+  }
 
   /// The newest call wins when the user skips faster than songs load.
   Future<void> _start(int index) async {
@@ -124,16 +127,12 @@ class Player extends ChangeNotifier {
       await _audio.pause();
       if (song case final Episode episode) {
         _kept = library.placeIn(episode) ?? Duration.zero;
-        await _audio.setUrl(
-          episode.audio,
-          initialPosition: _kept,
-          tag: _onLockScreen,
-        );
+        await _audio.setUrl(episode.audio, initialPosition: _kept);
         await _audio.setSpeed(speed);
       } else {
         final url = await previewUrl(song!.id);
         if (request != _request) return;
-        await _audio.setUrl(url, tag: _onLockScreen);
+        await _audio.setUrl(url);
         await _audio.setSpeed(1);
       }
       if (request != _request) return;
@@ -145,14 +144,6 @@ class Player extends ChangeNotifier {
     loading = false;
     notifyListeners();
   }
-
-  /// What the lock screen and the notification show.
-  MediaItem get _onLockScreen => MediaItem(
-    id: '${song!.id}',
-    title: song!.title,
-    artist: song!.artist,
-    artUri: song!.cover.isEmpty ? null : Uri.tryParse(song!.cover),
-  );
 
   /// just_audio's `play` only completes when the song stops.
   void _resume() => _audio.play().ignore();
