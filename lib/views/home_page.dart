@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
@@ -6,6 +7,7 @@ import '../library.dart';
 import '../models.dart';
 import '../player.dart';
 import '../theme.dart';
+import '../widgets/add_widget_button.dart';
 import '../widgets/artwork.dart';
 import '../widgets/daily_bet.dart';
 import '../widgets/loader.dart';
@@ -252,6 +254,11 @@ class _CrateState extends State<_Crate> {
             const DailyBet(),
             const SizedBox(height: 36),
             _Dial(enabled: !widget.busy, onChanged: widget.onUpdate),
+            if (defaultTargetPlatform == TargetPlatform.android && !kIsWeb)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 32, 20, 0),
+                child: AddWidgetButton(),
+              ),
           ],
         );
       },

@@ -21,6 +21,11 @@ class HomeWidgets {
     _update();
   }
 
+  /// Android asks the user where to put it. False when their home screen does
+  /// not let apps do this.
+  static Future<bool> add(String widget) async =>
+      await _android.invokeMethod<bool>('add', widget) ?? false;
+
   void _update() {
     if (player.song case final song?) {
       _send('playing', {

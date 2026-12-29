@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.os.Build;
 import android.widget.RemoteViews;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
@@ -44,6 +45,12 @@ final class Widgets {
     static void connect(Context context, FlutterEngine engine) {
         app = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "tuneiq/widgets");
         app.setMethodCallHandler((call, result) -> {
+            if (call.method.equals("add")) {
+                var manager = AppWidgetManager.getInstance(context);
+                result.success(Build.VERSION.SDK_INT >= 26 && manager.isRequestPinAppWidgetSupported()
+                        && manager.requestPinAppWidget(name(context, call.arguments()), null, null));
+                return;
+            }
             var content = call.arguments == null ? "{}" : new JSONObject((Map<?, ?>) call.arguments).toString();
             kept(context).edit().putString(call.method, content).apply();
             refresh(context, call.method, null);
@@ -93,14 +100,17 @@ final class Widgets {
         });
     }
 
+    private static ComponentName name(Context context, String widget) {
+        return new ComponentName(context, widget.equals(PLAYING) ? PlayingWidget.class : BetWidget.class);
+    }
+
     private static void draw(Context context, String widget) {
         var manager = AppWidgetManager.getInstance(context);
-        boolean playing = widget.equals(PLAYING);
-        var name = new ComponentName(context, playing ? PlayingWidget.class : BetWidget.class);
+        var name = name(context, widget);
         if (manager.getAppWidgetIds(name).length == 0) {
             return;
         }
-        Drawing drawing = playing ? PlayingWidget::draw : BetWidget::draw;
+        Drawing drawing = widget.equals(PLAYING) ? PlayingWidget::draw : BetWidget::draw;
         var content = content(context, widget);
         var address = content.optString("cover");
         var cover = COVERS.get(address);
