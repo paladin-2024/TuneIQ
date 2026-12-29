@@ -572,6 +572,46 @@ void main() {
     });
   });
 
+  testWidgets('a mix is made from Home, kept, and can be deleted', (
+    tester,
+  ) async {
+    final log = <Request>[];
+    library.pick([tems]);
+    await run(tester, client: backend(log: log), () async {
+      expect(find.text('Your mixes'), findsNothing);
+      await tester.tap(find.text('Make a mix'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tems').last);
+      await tester.tap(find.text('Queen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Make mix'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tems and Queen'), findsOneWidget);
+      expect(find.text('Add to Spotify'), findsOneWidget);
+      final asked = log.lastWhere((r) => r.url.path == '/mix').url;
+      expect(asked.queryParameters, {'artists': '1,2'});
+      final saved = Library();
+      await saved.load();
+      expect(saved.mixes.single.songs, hasLength(3));
+      // A mix is no judgement.
+      expect(saved.taste, hasLength(1));
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Saved').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Your mixes'), findsOneWidget);
+      await tester.tap(find.text('Tems and Queen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Delete this mix'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing saved yet'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tems and Queen'), findsOneWidget);
+    });
+  });
+
   testWidgets('says so when nothing matches', (tester) async {
     library.pick([tems]);
     await run(tester, () async {
@@ -633,6 +673,7 @@ void main() {
         await check();
         player.stop();
         library.pick([tems, queen]);
+        library.keepMix((title: 'Tems and Queen', songs: songs));
         await settle(tester);
         await tester.tap(find.byTooltip('Save Free Mind'));
         await tester.tap(find.byTooltip('Play all'));

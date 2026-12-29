@@ -194,3 +194,6 @@ typedef Playlists = Map<String, List<Song>>;
 
 /// What a search, a genre or a mix is made of.
 typedef Listing = ({List<Artist> artists, List<Song> songs});
+
+/// A playlist the user made and the app keeps.
+typedef Mix = ({String title, List<Song> songs});

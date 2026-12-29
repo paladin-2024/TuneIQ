@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../api.dart' as api;
+import '../library.dart';
 import '../models.dart';
 import '../player.dart';
 import '../theme.dart';
@@ -19,7 +21,49 @@ class CollectionPage extends StatelessWidget {
   final String title;
   final Future<Listing> Function() load;
 
-  const CollectionPage({super.key, required this.title, required this.load});
+  /// Whether it is one of the user's mixes, which can be deleted.
+  final bool _mix;
+
+  const CollectionPage({super.key, required this.title, required this.load})
+    : _mix = false;
+
+  /// Makes a mix from artists and songs, and keeps it.
+  CollectionPage.mix(
+    this.title, {
+    super.key,
+    Iterable<int> artists = const [],
+    Iterable<int> songs = const [],
+  }) : _mix = true,
+       load = (() async {
+         final made = await api.mix(artists: artists, songs: songs);
+         if (made.songs.isNotEmpty) {
+           library.keepMix((title: title, songs: made.songs));
+         }
+         return made;
+       });
+
+  CollectionPage.kept(Mix mix, {super.key})
+    : title = mix.title,
+      _mix = true,
+      load = (() async => (artists: <Artist>[], songs: mix.songs));
+
+  void _delete(BuildContext context, Mix mix) {
+    final messenger = ScaffoldMessenger.of(context);
+    library.dropMix(mix.title);
+    Navigator.pop(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          content: const Text('Mix deleted'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => library.keepMix(mix),
+          ),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -28,6 +72,27 @@ class CollectionPage extends StatelessWidget {
       backgroundColor: Colors.transparent,
       scrolledUnderElevation: 0,
       leading: const RoundBackButton(),
+      actions: [
+        if (_mix)
+          ListenableBuilder(
+            listenable: library,
+            builder: (context, _) {
+              final mix = library.mixes
+                  .where((m) => m.title == title)
+                  .firstOrNull;
+              return mix == null
+                  ? const SizedBox()
+                  : Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: RoundButton(
+                        label: 'Delete this mix',
+                        icon: HugeIcons.strokeRoundedDelete02,
+                        onPressed: () => _delete(context, mix),
+                      ),
+                    );
+            },
+          ),
+      ],
     ),
     body: Loader(
       load: load,
@@ -100,7 +165,12 @@ class _Header extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 6,
                           children: [
-                            Text(title, style: display(30)),
+                            Text(
+                              title,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: display(30),
+                            ),
                             Text('${songs.length} songs'),
                           ],
                         ),

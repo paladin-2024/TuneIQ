@@ -13,19 +13,35 @@ import '../widgets/loader.dart';
 import '../widgets/logo.dart';
 import '../widgets/message.dart';
 import '../widgets/skeleton.dart';
+import 'collection_page.dart';
 import 'search_page.dart';
 
-/// The first screen of a new user, and later the way to change the choice.
+/// Lets the user choose artists and songs, then opens the playlist made from
+/// them.
+Future<void> makeMix(BuildContext context) async {
+  final mix = await Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<CollectionPage>(
+      fullscreenDialog: true,
+      builder: (_) => const PickPage(mix: true),
+    ),
+  );
+  if (mix == null || !context.mounted) return;
+  await Navigator.push(context, MaterialPageRoute(builder: (_) => mix));
+}
+
+/// Where the user tells the app what they love, or what to make a [mix] from.
 class PickPage extends StatefulWidget {
-  const PickPage({super.key});
+  final bool mix;
+
+  const PickPage({super.key, this.mix = false});
 
   @override
   State<PickPage> createState() => _PickPageState();
 }
 
 class _PickPageState extends State<PickPage> {
-  final _artists = [...library.artists];
-  final _songs = [...library.pickedSongs];
+  late final _artists = [if (!widget.mix) ...library.artists];
+  late final _songs = [if (!widget.mix) ...library.pickedSongs];
   String _query = '';
   String _genre = 'popular';
   bool _showSongs = false;
@@ -66,6 +82,22 @@ class _PickPageState extends State<PickPage> {
   }
 
   void _done() {
+    if (widget.mix) {
+      final names = [
+        for (final a in _artists) a.name,
+        for (final s in _songs) s.title,
+      ];
+      final last = names.removeLast();
+      Navigator.pop(
+        context,
+        CollectionPage.mix(
+          names.isEmpty ? '$last mix' : '${names.join(', ')} and $last',
+          artists: [for (final a in _artists) a.id],
+          songs: [for (final s in _songs) s.id],
+        ),
+      );
+      return;
+    }
     if (Navigator.canPop(context)) Navigator.pop(context);
     library.pick(_artists, _songs);
   }
@@ -104,11 +136,17 @@ class _PickPageState extends State<PickPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('What do you listen to?', style: display(29)),
+                  Text(
+                    widget.mix ? 'Make a mix' : 'What do you listen to?',
+                    style: display(29),
+                  ),
                   const SizedBox(height: 10),
                   Text(
-                    'Pick up to $maxPicks artists or songs you love. They shape your '
-                    'playlists too.',
+                    widget.mix
+                        ? 'Pick up to $maxPicks artists or songs, and get a '
+                              'playlist made from them.'
+                        : 'Pick up to $maxPicks artists or songs you love. '
+                              'They shape your playlists too.',
                     style: TextStyle(
                       fontSize: 16,
                       color: colors.onSurfaceVariant,
@@ -276,7 +314,7 @@ class _PickPageState extends State<PickPage> {
               const SizedBox(width: 12),
               FilledButton(
                 onPressed: _count == 0 ? null : _done,
-                child: const Text('Save'),
+                child: Text(widget.mix ? 'Make mix' : 'Save'),
               ),
             ],
           ),

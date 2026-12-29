@@ -257,6 +257,8 @@ class _Brand extends StatelessWidget {
     children: [
       const Logo(size: 30),
       Text('TuneIQ', style: display(20)),
+      const Spacer(),
+      const Flexible(flex: 4, child: Bone(width: 142, height: 48, radius: 24)),
     ],
   );
 }

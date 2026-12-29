@@ -26,7 +26,7 @@ class Library extends ChangeNotifier {
   List<Song> _pickedSongs = [];
   List<Song> _songs = [];
 
-  /// The home mix is made from these and [pickedSongs].
+  /// Loved without judging a clip, like [pickedSongs].
   List<Artist> get artists => _artists;
   List<Song> get pickedSongs => _pickedSongs;
 
@@ -55,6 +55,13 @@ class Library extends ChangeNotifier {
     _artists = [for (final a in read('artists')) Artist.fromJson(a)];
     _pickedSongs = [for (final s in read('picked_songs')) Song.fromJson(s)];
     _songs = [for (final s in read('songs')) Song.fromJson(s)];
+    _mixes = [
+      for (final mix in read('mixes'))
+        (
+          title: mix['title'],
+          songs: [for (final s in mix['songs']) Song.fromJson(s)],
+        ),
+    ];
     _podcasts = [for (final p in read('podcasts')) Podcast.fromJson(p)];
     _started = [
       for (final s in read('started'))
@@ -244,6 +251,25 @@ class Library extends ChangeNotifier {
     ];
     _save('started', [
       for (final s in _started) {'episode': s.episode, 'at': s.at.inSeconds},
+    ]);
+  }
+
+  List<Mix> _mixes = [];
+
+  /// Newest first; the oldest goes when there are more than 30.
+  List<Mix> get mixes => _mixes;
+
+  /// Replaces the mix with the same title.
+  void keepMix(Mix mix) =>
+      _setMixes([mix, ..._mixes.where((m) => m.title != mix.title).take(29)]);
+
+  void dropMix(String title) =>
+      _setMixes([..._mixes.where((m) => m.title != title)]);
+
+  void _setMixes(List<Mix> mixes) {
+    _mixes = mixes;
+    _save('mixes', [
+      for (final mix in mixes) {'title': mix.title, 'songs': mix.songs},
     ]);
   }
 

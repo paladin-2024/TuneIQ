@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../api.dart' as api;
 import '../library.dart';
@@ -10,10 +11,13 @@ import '../widgets/daily_bet.dart';
 import '../widgets/loader.dart';
 import '../widgets/logo.dart';
 import '../widgets/message.dart';
+import '../widgets/mix_row.dart';
 import '../widgets/record_cover.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/song_tile.dart';
+import '../widgets/spotify_button.dart';
 import 'collection_page.dart';
+import 'pick_page.dart';
 
 /// The backend's names, in the order of the crate.
 const _names = {
@@ -165,11 +169,21 @@ class _CrateState extends State<_Crate> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                        child: Row(
-                          spacing: 10,
+                        // With large text the button goes to its own line.
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          runSpacing: 8,
                           children: [
-                            const Logo(size: 30),
-                            Text('TuneIQ', style: display(20)),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 10,
+                              children: [
+                                const Logo(size: 30),
+                                Text('TuneIQ', style: display(20)),
+                              ],
+                            ),
+                            const _MakeMix(),
                           ],
                         ),
                       ),
@@ -212,14 +226,26 @@ class _CrateState extends State<_Crate> {
               SongTile(list.songs, i),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              child: OutlinedButton(
-                onPressed: () => _open(list),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.onSurface,
-                ),
-                child: Text('All ${list.songs.length} songs'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => _open(list),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.onSurface,
+                    ),
+                    child: Text('All ${list.songs.length} songs'),
+                  ),
+                  SpotifyButton(
+                    key: ValueKey(list.title),
+                    name: list.title,
+                    songs: list.songs,
+                  ),
+                ],
               ),
             ),
+            const MixRow(),
             const DailyBet(),
             const SizedBox(height: 36),
             _Dial(enabled: !widget.busy, onChanged: widget.onUpdate),
@@ -287,6 +313,30 @@ class _CrateState extends State<_Crate> {
       );
     },
   );
+}
+
+class _MakeMix extends StatelessWidget {
+  const _MakeMix();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurface;
+    return FilledButton.icon(
+      onPressed: () => makeMix(context),
+      style: FilledButton.styleFrom(
+        backgroundColor: color.withValues(alpha: 0.12),
+        foregroundColor: color,
+        minimumSize: const Size(64, 48),
+        padding: const EdgeInsets.fromLTRB(14, 0, 18, 0),
+      ),
+      icon: HugeIcon(
+        icon: HugeIcons.strokeRoundedAdd01,
+        color: color,
+        size: 20,
+      ),
+      label: const Text('Make a mix'),
+    );
+  }
 }
 
 /// The playlists only change when asked, never under the user's finger.

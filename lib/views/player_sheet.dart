@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../api.dart' as api;
 import '../models.dart';
 import '../player.dart';
 import '../theme.dart';
@@ -190,9 +189,9 @@ class PlayerSheet extends StatelessWidget {
                               child: OutlinedButton(
                                 onPressed: () => Navigator.pop(
                                   context,
-                                  CollectionPage(
-                                    title: 'Like ${song.title}',
-                                    load: () => api.mix(songs: [song.id]),
+                                  CollectionPage.mix(
+                                    'Like ${song.title}',
+                                    songs: [song.id],
                                   ),
                                 ),
                                 child: const Text('More like this'),
