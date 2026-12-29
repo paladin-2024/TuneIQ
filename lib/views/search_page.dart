@@ -163,9 +163,10 @@ class _Genres extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GridView.builder(
     padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
       maxCrossAxisExtent: 240,
-      mainAxisExtent: 104,
+      // The name stays clear of the icon at larger text sizes.
+      mainAxisExtent: 50 + MediaQuery.textScalerOf(context).scale(54),
       crossAxisSpacing: 12,
       mainAxisSpacing: 12,
     ),

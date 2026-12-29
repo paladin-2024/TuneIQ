@@ -42,7 +42,7 @@ class ArtistPage extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        stops: const [0.45, 1],
+                        stops: const [0.45, 0.98],
                         colors: [
                           colors.surface.withValues(alpha: 0),
                           colors.surface,
