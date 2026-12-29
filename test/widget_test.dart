@@ -294,6 +294,30 @@ void main() {
     });
   });
 
+  test(
+    'a bet stays for the day, and the streak ends with a wrong one',
+    () async {
+      await library.keepPlaylists({
+        'discover': [
+          Song.fromJson({...song(1, 'A').toJson(), 'match': 70}),
+          Song.fromJson({...song(2, 'B').toJson(), 'match': 90}),
+        ],
+      });
+      expect(library.bet!.id, 2);
+      expect(library.betStreak, 0);
+      library.placeBet();
+      expect(library.bet!.id, 2);
+      library.vote(library.bet!, Vote.love);
+      expect(library.betStreak, 1);
+      final saved = Library();
+      await saved.load();
+      expect(saved.bet!.id, 2);
+      expect(saved.betStreak, 1);
+      library.vote(library.bet!, Vote.no);
+      expect(library.betStreak, 0);
+    },
+  );
+
   testWidgets('flips through the playlists', (tester) async {
     library.pick([tems]);
     await run(tester, () async {
