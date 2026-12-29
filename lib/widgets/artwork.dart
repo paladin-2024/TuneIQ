@@ -22,7 +22,11 @@ class Artwork extends StatelessWidget {
         child: url.isEmpty
             ? null
             : Image.network(
-                small ? url.replaceFirst('500x500', '250x250') : url,
+                small
+                    ? url
+                          .replaceFirst('500x500', '250x250')
+                          .replaceFirst('600x600', '250x250')
+                    : url,
                 fit: BoxFit.cover,
                 excludeFromSemantics: true,
                 gaplessPlayback: true,

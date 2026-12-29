@@ -4,11 +4,12 @@ import 'package:hugeicons/hugeicons.dart';
 
 import '../widgets/mini_player.dart';
 import 'home_page.dart';
+import 'podcasts_page.dart';
 import 'saved_page.dart';
 import 'search_page.dart';
 import 'taste_tab.dart';
 
-/// Four tabs that each keep their own history, with the player under them.
+/// Five tabs that each keep their own history, with the player under them.
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
@@ -23,6 +24,11 @@ class _ShellState extends State<Shell> {
       label: 'Search',
       icon: HugeIcons.strokeRoundedSearch01,
       page: SearchPage(),
+    ),
+    (
+      label: 'Podcasts',
+      icon: HugeIcons.strokeRoundedPodcast,
+      page: PodcastsPage(),
     ),
     (label: 'Taste', icon: HugeIcons.strokeRoundedStars, page: TasteTab()),
     (label: 'Saved', icon: HugeIcons.strokeRoundedFavourite, page: SavedPage()),

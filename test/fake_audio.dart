@@ -17,7 +17,7 @@ class FakeAudio extends Fake implements AudioPlayer {
   Duration position = Duration.zero;
 
   @override
-  Duration? get duration => const Duration(seconds: 30);
+  Duration? duration = const Duration(seconds: 30);
 
   @override
   Stream<PlayerState> get playerStateStream => _states.stream;

@@ -10,11 +10,19 @@ class Loader<T> extends StatefulWidget {
   /// Shown while loading: the shape of the page to come.
   final Widget skeleton;
 
+  /// What the message names when it cannot be loaded.
+  final String what;
+
+  /// For use between slivers: [builder] then returns one too.
+  final bool sliver;
+
   const Loader({
     super.key,
     required this.load,
     required this.builder,
     required this.skeleton,
+    this.what = 'music',
+    this.sliver = false,
   });
 
   @override
@@ -43,15 +51,20 @@ class _LoaderState<T> extends State<Loader<T>> {
         return widget.builder(snapshot.requireData, _reload);
       }
       if (snapshot.connectionState != ConnectionState.done) {
-        return widget.skeleton;
+        return widget.sliver
+            ? SliverToBoxAdapter(child: widget.skeleton)
+            : widget.skeleton;
       }
-      return Message(
+      final message = Message(
         icon: 'wifi',
-        title: 'Can’t reach the music',
+        title: 'Can’t reach the ${widget.what}',
         text: 'Check your connection, then try again.',
         action: 'Try again',
         onAction: _reload,
       );
+      return widget.sliver
+          ? SliverFillRemaining(hasScrollBody: false, child: message)
+          : message;
     },
   );
 }
