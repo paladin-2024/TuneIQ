@@ -263,6 +263,19 @@ class Library extends ChangeNotifier {
   void keepMix(Mix mix) =>
       _setMixes([mix, ..._mixes.where((m) => m.title != mix.title).take(29)]);
 
+  /// [title], or with a number behind it when another mix has it.
+  String freeTitle(String title) {
+    var free = title;
+    for (var i = 2; _mixes.any((m) => m.title == free); i++) {
+      free = '$title $i';
+    }
+    return free;
+  }
+
+  void renameMix(String from, String to) => _setMixes([
+    for (final m in _mixes) m.title == from ? (title: to, songs: m.songs) : m,
+  ]);
+
   void dropMix(String title) =>
       _setMixes([..._mixes.where((m) => m.title != title)]);
 

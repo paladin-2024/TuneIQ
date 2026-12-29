@@ -11,6 +11,7 @@ import '../widgets/artist_avatar.dart';
 import '../widgets/artwork.dart';
 import '../widgets/loader.dart';
 import '../widgets/message.dart';
+import '../widgets/name_dialog.dart';
 import '../widgets/skeleton.dart';
 import 'collection_page.dart';
 import 'search_page.dart';
@@ -80,17 +81,26 @@ class _PickPageState extends State<PickPage> {
     });
   }
 
-  void _done() {
+  Future<void> _done() async {
     if (widget.mix) {
       final names = [
         for (final a in _artists) a.name,
         for (final s in _songs) s.title,
       ];
       final last = names.removeLast();
+      final name = await askName(
+        context,
+        title: 'Name your mix',
+        suggestion: names.isEmpty
+            ? '$last mix'
+            : '${names.join(', ')} and $last',
+        action: 'Make mix',
+      );
+      if (name == null || !mounted) return;
       Navigator.pop(
         context,
         CollectionPage.mix(
-          names.isEmpty ? '$last mix' : '${names.join(', ')} and $last',
+          library.freeTitle(name),
           artists: [for (final a in _artists) a.id],
           songs: [for (final s in _songs) s.id],
         ),
