@@ -6,6 +6,7 @@ import '../library.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/sky.dart';
+import 'blend_page.dart';
 import 'map_page.dart';
 import 'pick_page.dart';
 import 'taste_page.dart';
@@ -39,6 +40,12 @@ class TasteTab extends StatelessWidget {
                 title: 'Judge more clips',
                 text: 'Ten more, chosen to fill the gaps',
                 onTap: () => full(const TastePage()),
+              ),
+              _Row(
+                icon: HugeIcons.strokeRoundedUserMultiple,
+                title: 'Blend with a friend',
+                text: 'One playlist you should both like',
+                onTap: () => full(const BlendPage()),
               ),
               _Row(
                 icon: HugeIcons.strokeRoundedFavourite,

@@ -104,6 +104,29 @@ class Suggester {
         return new Sky(stars, middle.map(star).orElse(null));
     }
 
+    /** Songs for two people. A song counts as much as the one who likes it least. */
+    List<Pick> blend(List<Vote> mine, List<Vote> theirs) {
+        var me = profile(mine);
+        var them = profile(theirs);
+        ToDoubleFunction<float[]> score = v -> Math.min(me.liking(v), them.liking(v));
+        var judged = Stream.concat(mine.stream(), theirs.stream()).collect(Collectors.toMap(
+                vote -> Names.plain(vote.artist()), Vote::value, Math::min));
+        // What one of them loves is welcome, unless the other said no.
+        var near = lookUp(taste.best(artist -> judged.getOrDefault(Names.plain(artist.name()), 0.0) < 0
+                ? Double.NEGATIVE_INFINITY : score.applyAsDouble(artist.vector()), NEAR_ARTISTS * 2));
+        var radio = songs(Stream.concat(loved(mine).limit(3), loved(theirs).limit(3)).distinct().toList(),
+                artist -> catalogue.radio(artist.id()));
+        var songs = Stream.concat(songs(near, this::ownSongs).stream(), radio.stream())
+                .filter(song -> judged.getOrDefault(Names.plain(song.artist()), 0.0) >= 0).toList();
+        var vectors = vectors(songs);
+        return choose(songs, me, score, 0, vectors, new HashSet<>()).stream().map(pick -> {
+            var vector = vectors.get(pick.song().artistId());
+            var because = Stream.concat(me.reasons(vector).stream().limit(1).map(me::name),
+                    them.reasons(vector).stream().limit(1).map(them::name)).distinct().toList();
+            return new Pick(pick.song(), taste.match(score.applyAsDouble(vector)), because);
+        }).toList();
+    }
+
     private static Stream<Artist> loved(List<Vote> votes) {
         return votes.reversed().stream().filter(vote -> vote.value() > 0)
                 .map(vote -> new Artist(vote.artistId(), vote.artist(), "")).distinct();

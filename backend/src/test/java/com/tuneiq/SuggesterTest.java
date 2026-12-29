@@ -77,6 +77,15 @@ class SuggesterTest {
     }
 
     @Test
+    void aBlendLeavesOutWhatOneOfThemDislikes() {
+        when(catalogue.radio(1)).thenReturn(List.of(song(3, "Jazz"), song(2, "Rock Two")));
+        when(catalogue.radio(3)).thenReturn(List.of(song(3, "Jazz"), song(2, "Rock Two")));
+        var mine = List.of(new Vote(1, 1, "Rock One", 1), new Vote(3, 3, "Jazz", -1));
+        assertThat(suggester.blend(mine, List.of(new Vote(3, 3, "Jazz", 1)))).extracting(Suggester.Pick::song)
+                .containsExactly(song(2, "Rock Two"));
+    }
+
+    @Test
     void endsWhenEveryArtistWasHeard() {
         var votes = List.of(new Vote(1, 1, "Rock One", 1), new Vote(2, 2, "Rock Two", 1), new Vote(3, 3, "Jazz", -1));
         assertThat(suggester.next(List.of("/x"), votes)).isEmpty();

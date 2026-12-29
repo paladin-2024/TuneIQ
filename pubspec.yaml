@@ -41,6 +41,8 @@ dependencies:
   shared_preferences: ^2.5.6
   flutter_web_auth_2: ^6.1.0
   crypto: ^3.0.8
+  qr: ^3.0.3
+  mobile_scanner: ^7.5.0
 
 dev_dependencies:
   flutter_test:
