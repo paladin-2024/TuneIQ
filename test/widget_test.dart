@@ -8,6 +8,7 @@ import 'package:music_recommendation_system_frontend/library.dart';
 import 'package:music_recommendation_system_frontend/main.dart';
 import 'package:music_recommendation_system_frontend/models.dart';
 import 'package:music_recommendation_system_frontend/player.dart';
+import 'package:music_recommendation_system_frontend/spotify.dart';
 import 'package:music_recommendation_system_frontend/views/map_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -97,6 +98,7 @@ void main() {
     library = Library()..onboarded = true;
     audio = FakeAudio();
     player = Player(() => audio);
+    spotify = Spotify(clientId: '');
   });
 
   Future<void> run(
@@ -337,6 +339,17 @@ void main() {
       await tester.tap(find.byTooltip('Take out A20'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Take out A20'), findsNothing);
+    });
+  });
+
+  testWidgets('says why a mix cannot go to Spotify', (tester) async {
+    library.pick([tems]);
+    await run(tester, () async {
+      await tester.tap(find.text('All 3 songs'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add to Spotify'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('This build has no Spotify app ID yet'), findsOneWidget);
     });
   });
 
