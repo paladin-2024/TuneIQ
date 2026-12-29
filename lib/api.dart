@@ -47,6 +47,18 @@ Future<Sky> map(List<Vote> votes) async {
   );
 }
 
+/// Songs for two people.
+Future<Listing> blend(List<Vote> mine, List<Vote> theirs) async {
+  final data = await _send('/blend', {
+    'mine': {'votes': mine},
+    'theirs': {'votes': theirs},
+  });
+  return (
+    artists: <Artist>[],
+    songs: [for (final pick in data['songs']) _picked(pick)],
+  );
+}
+
 Song _picked(Map pick) => Song.fromJson({
   ...pick['song'],
   'match': pick['match'],

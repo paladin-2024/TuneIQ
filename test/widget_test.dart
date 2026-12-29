@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
@@ -75,6 +76,9 @@ MockClient backend({Set<String> broken = const {}, List<Request>? log}) =>
             '/map' => {
               'stars': [star('Tems', 0, 0), star('Queen', 0.3, 0.2)],
               'you': star('Tems', 0, 0),
+            },
+            '/blend' => {
+              'songs': [pick(song(14, 'Ours'), 80)],
             },
             '/search' when request.url.queryParameters['query'] == 'zzz' => {
               'artists': [],
@@ -300,7 +304,9 @@ void main() {
     });
   });
 
-  testWidgets('a star on the map plays', (tester) async {
+  testWidgets('a star on the map plays, and a friend’s code makes a blend', (
+    tester,
+  ) async {
     library.pick([tems]);
     await run(tester, () async {
       await tester.tap(find.text('Taste'));
@@ -316,6 +322,27 @@ void main() {
       await tester.tap(find.byTooltip('Close'));
       await settle(tester);
       player.stop();
+      await tester.scrollUntilVisible(
+        find.text('Blend with a friend'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Blend with a friend'));
+      await tester.pumpAndSettle();
+      var copied = 'https://example.com';
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async =>
+            call.method == 'Clipboard.getData' ? {'text': copied} : null,
+      );
+      await tester.tap(find.text('Paste theirs'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('That isn’t a TuneIQ blend code'), findsOneWidget);
+      copied = 'tuneiq1:[[2,"Queen",1]]';
+      await tester.tap(find.text('Paste theirs'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your blend'), findsOneWidget);
+      expect(find.text('Ours'), findsOneWidget);
     });
   });
 
@@ -487,6 +514,7 @@ void main() {
         await settle(tester);
         for (final page in [
           'Your place in music',
+          'Blend with a friend',
           'Artists and songs you love',
         ]) {
           await tester.ensureVisible(find.text(page));
