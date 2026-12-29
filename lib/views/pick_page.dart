@@ -165,20 +165,23 @@ class _PickPageState extends State<PickPage> {
                     hint: 'Any artist or song',
                     onChanged: (query) => setState(() => _query = query),
                   ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton(
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(value: false, label: Text('Artists')),
-                        ButtonSegment(value: true, label: Text('Songs')),
-                      ],
-                      selected: {_showSongs},
-                      onSelectionChanged: (value) =>
-                          setState(() => _showSongs = value.single),
+                  // A search shows both.
+                  if (_query.isEmpty) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(value: false, label: Text('Artists')),
+                          ButtonSegment(value: true, label: Text('Songs')),
+                        ],
+                        selected: {_showSongs},
+                        onSelectionChanged: (value) =>
+                            setState(() => _showSongs = value.single),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -207,18 +210,13 @@ class _PickPageState extends State<PickPage> {
                 key: ValueKey((_query, _genre)),
                 load: () =>
                     _query.isEmpty ? api.genre(_genre) : api.search(_query),
-                skeleton: _showSongs
+                skeleton: _query.isNotEmpty
+                    ? const Skeleton.results()
+                    : _showSongs
                     ? const Skeleton.songs()
                     : const ArtistGridSkeleton(),
-                builder: (data, _) =>
-                    (_showSongs ? data.songs : data.artists).isEmpty
-                    ? Message(
-                        icon: 'zoom',
-                        title:
-                            'No ${_showSongs ? 'song' : 'artist'} called '
-                            '“$_query”',
-                        text: 'Check the spelling, or browse by genre.',
-                      )
+                builder: (data, _) => _query.isNotEmpty
+                    ? _results(data)
                     : _showSongs
                     ? _songList(data.songs)
                     : _grid(data.artists),
@@ -244,12 +242,39 @@ class _PickPageState extends State<PickPage> {
     ),
   );
 
-  Widget _songList(List<Song> songs) => ListView.builder(
+  Widget _results(Listing data) => data.artists.isEmpty && data.songs.isEmpty
+      ? Message(
+          icon: 'zoom',
+          title: 'No match for “$_query”',
+          text: 'Check the spelling, or browse by genre.',
+        )
+      : _songList(
+          data.songs,
+          above: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: Row(
+              spacing: 16,
+              children: [
+                for (final artist in data.artists)
+                  ArtistAvatar(
+                    artist,
+                    size: 92,
+                    selected: _has(artist),
+                    onTap: () => _toggle(artist),
+                  ),
+              ],
+            ),
+          ),
+        );
+
+  Widget _songList(List<Song> songs, {Widget? above}) => ListView.builder(
     padding: const EdgeInsets.only(bottom: 24),
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-    itemCount: songs.length,
+    itemCount: songs.length + 1,
     itemBuilder: (context, i) {
-      final song = songs[i], picked = _has(song);
+      if (i == 0) return above ?? const SizedBox();
+      final song = songs[i - 1], picked = _has(song);
       final colors = Theme.of(context).colorScheme;
       return Semantics(
         selected: picked,

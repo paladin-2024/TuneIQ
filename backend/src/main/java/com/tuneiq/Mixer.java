@@ -31,19 +31,26 @@ class Mixer {
         this.recommender = recommender;
     }
 
+    /** The chosen songs come first, however many are by one artist. */
     List<Song> mix(List<Long> artistIds, List<Long> songIds) {
+        var chosen = parallel(songIds, id -> () -> catalogue.song(id));
         int picks = Math.max(2, MODEL_PICKS / (artistIds.size() + songIds.size()));
         var sources = new ArrayList<Callable<List<Song>>>();
-        for (long id : songIds) {
-            sources.add(() -> List.of(catalogue.song(id)));
-            sources.add(() -> songPicks(catalogue.song(id), picks));
-            sources.add(() -> catalogue.radio(catalogue.song(id).artistId()));
+        for (var song : chosen) {
+            sources.add(() -> songPicks(song, picks));
+            sources.add(() -> catalogue.radio(song.artistId()));
         }
         for (long id : artistIds) {
             sources.add(() -> catalogue.radio(id));
             sources.add(() -> artistPicks(catalogue.artist(id).name(), picks));
         }
-        return blend(parallel(sources, Function.identity()));
+        var mix = new ArrayList<>(chosen.stream().filter(Song::playable).toList());
+        blend(parallel(sources, Function.identity())).stream()
+                .filter(song -> chosen.stream().noneMatch(c -> c.artistId() == song.artistId()
+                        && Names.same(c.title(), song.title())))
+                .limit(MIX_SIZE - mix.size())
+                .forEach(mix::add);
+        return mix;
     }
 
     private List<Song> artistPicks(String artist, int limit) {

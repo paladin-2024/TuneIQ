@@ -583,11 +583,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tems').last);
       await tester.tap(find.text('Queen'));
+      // A search shows artists and songs together.
+      await tester.enterText(find.byType(TextField), 'free');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Queen'), findsOneWidget);
+      await tester.tap(find.text('Free Mind'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Make mix'));
       await tester.pumpAndSettle();
       expect(find.text('Name your mix'), findsOneWidget);
-      expect(find.text('Tems and Queen'), findsOneWidget);
+      expect(find.text('Tems, Queen and Free Mind'), findsOneWidget);
       await tester.enterText(find.byType(TextField).last, ' ');
       await tester.pump();
       await tester.tap(find.text('Make mix').last);
@@ -609,7 +615,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Road trip'), findsOneWidget);
       final asked = log.lastWhere((r) => r.url.path == '/mix').url;
-      expect(asked.queryParameters, {'artists': '1,2'});
+      expect(asked.queryParameters, {'artists': '1,2', 'songs': '10'});
       final saved = Library();
       await saved.load();
       expect(saved.mixes.single.title, 'Road trip');
