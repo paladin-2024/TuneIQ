@@ -6,6 +6,9 @@ import 'artwork.dart';
 class CoverWall extends StatefulWidget {
   static const count = 15;
 
+  /// They move, so a smaller picture does, also on a tablet.
+  static String address(String url) => Artwork.address(url, 130);
+
   final List<String> covers;
 
   const CoverWall(this.covers, {super.key});
@@ -44,7 +47,9 @@ class _CoverWallState extends State<CoverWall>
           Padding(
             padding: const EdgeInsets.only(bottom: _gap),
             child: Artwork(
-              widget.covers.elementAtOrNull(column * _rows + i % _rows) ?? '',
+              CoverWall.address(
+                widget.covers.elementAtOrNull(column * _rows + i % _rows) ?? '',
+              ),
               size: tile,
               radius: 10,
             ),

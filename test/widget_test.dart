@@ -249,13 +249,15 @@ void main() {
       }
       expect(find.text('Your sound'), findsOneWidget);
       expect(player.song, isNull);
-      final asked = jsonDecode(
-        log.lastWhere((r) => r.url.path == '/playlists').body,
-      )['votes'];
-      expect(asked.map((v) => v['value']), [
-        0,
-        -1,
-        for (var i = 0; i < 9; i++) 1,
+      // Made for both answers during the last clip, so Home asks nothing.
+      final asked = [
+        for (final request in log)
+          if (request.url.path == '/playlists')
+            [for (final v in jsonDecode(request.body)['votes']) v['value']],
+      ];
+      expect(asked, [
+        for (final last in [1, -1])
+          [0, -1, for (var i = 0; i < 8; i++) 1, last],
       ]);
     });
     final saved = Library();
@@ -773,6 +775,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Your sound'), findsOneWidget);
     });
+  });
+
+  testWidgets('plays a prepared clip from the phone', (tester) async {
+    player = Player(() => audio, (id, link) async => '/clips/$id');
+    await runWithClient(() async {
+      player.prepare(songs.first);
+      await tester.pump();
+      await player.play([songs.first]);
+      expect(audio.urls, ['/clips/${songs.first.id}']);
+      // Used once: the file may be gone the next time.
+      await player.play([songs.first]);
+      expect(audio.urls.last, startsWith('https://'));
+    }, backend);
   });
 
   testWidgets('says so when a preview fails, and play tries again', (
