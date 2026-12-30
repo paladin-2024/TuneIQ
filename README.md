@@ -35,6 +35,8 @@ flutter run
 
 If port 8000 is taken, start the backend with `./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8765` and use `adb reverse tcp:8000 tcp:8765`.
 
+A release is signed with the key named in `android/key.properties` (`storeFile`, `storePassword` and `keyAlias`; git ignores the file). Without it the debug key is used. Phones only take an update signed with the same key, so keep a copy of both.
+
 To use a backend elsewhere: `flutter run --dart-define=API_URL=http://host:8000`. The backend listens on localhost only unless you set `server.address`.
 
 ### Add to Spotify

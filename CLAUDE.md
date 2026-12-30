@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-TuneIQ is a music recommendation system: a Flutter app at the repo root (Dart package `music_recommendation_system_frontend`) and a Spring Boot backend in `backend/`. See `README.md` for how to run both.
+TuneIQ is a music recommendation system: a Flutter app at the repo root (Dart package `music_recommendation_system_frontend`, app ID `tech.nzabb.tuneiq`) and a Spring Boot backend in `backend/`. See `README.md` for how to run both.
 
 ## Commands
 
@@ -50,7 +50,7 @@ Artist: id, name, photo      Song: id, title, artist, artist_id, cover, playable
 
 Any of them answers 502 when Deezer or Apple cannot be reached. JSON is snake_case through `spring.jackson.property-naming-strategy`, not per-field annotations.
 
-**Backend**: there is no database. A push to `main` deploys it (`deploy/README.md`).
+**Backend**: there is no database. A push to `main` deploys it (`deploy/README.md`). One package per job: `api` (endpoints, request limit), `music` (Deezer), `podcasts` (Apple), `mix`, `taste` (votes, playlists, daily mixes) and `common`. Only what another package uses is public, and tests sit in the package they test.
 - `Limit` refuses a visitor who asks too much (429) and huge bodies (413), so one cannot use up Deezer's limit for all.
 - `Catalogue` is the only class that calls Deezer. It caches answers for 10 minutes, except the radio (so a mix can be refreshed) and previews (their links expire within minutes, so never store them).
 - `Podcasts` is the only class that calls Apple (no key, about 20 requests a minute, cached for an hour). Apple labels its JSON as JavaScript, so it is parsed by hand.

@@ -1,4 +1,4 @@
-package com.example.music_recommendation_system_frontend;
+package tech.nzabb.tuneiq;
 
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;

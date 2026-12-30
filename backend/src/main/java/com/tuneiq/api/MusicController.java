@@ -1,5 +1,11 @@
-package com.tuneiq;
+package com.tuneiq.api;
 
+import com.tuneiq.mix.Mixer;
+import com.tuneiq.music.Artist;
+import com.tuneiq.music.Catalogue;
+import com.tuneiq.music.Song;
+import com.tuneiq.podcasts.Podcasts;
+import com.tuneiq.taste.Suggester;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;

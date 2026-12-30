@@ -4,7 +4,10 @@ services:
   backend:
     image: tuneiq-backend:${TAG:-local}
     restart: unless-stopped
-    ports: ["${ADDRESS:-127.0.0.1}:8884:8000"]
+    # Loopback only: Apache on the host handles https and forwards here.
+    ports: ["127.0.0.1:8884:8000"]
+    # Who is asking, for Limit.java. Only believed when it comes from the host.
+    environment: { SERVER_FORWARD_HEADERS_STRATEGY: native }
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid,nodev"]
     cap_drop: [ALL]
