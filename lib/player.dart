@@ -116,6 +116,28 @@ class Player extends ChangeNotifier {
     notifyListeners();
   }
 
+  final _links = <int, (DateTime, Future<String>)>{};
+
+  /// Asks for the preview's link before it is needed.
+  void prepare(Song song) {
+    if (song is Episode || !song.playable) return;
+    _links[song.id] = (DateTime.now(), previewUrl(song.id)..ignore());
+  }
+
+  Future<String> _link(Song song) async {
+    // They expire after a few minutes.
+    _links.removeWhere(
+      (_, link) =>
+          DateTime.now().difference(link.$1) > const Duration(minutes: 2),
+    );
+    try {
+      if (_links.remove(song.id) case (_, final link)) return await link;
+    } on Exception {
+      // Ask again below.
+    }
+    return previewUrl(song.id);
+  }
+
   /// The newest call wins when the user skips faster than songs load.
   Future<void> _start(int index) async {
     final request = ++_request;
@@ -130,13 +152,14 @@ class Player extends ChangeNotifier {
         await _audio.setUrl(episode.audio, initialPosition: _kept);
         await _audio.setSpeed(speed);
       } else {
-        final url = await previewUrl(song!.id);
+        final url = await _link(song!);
         if (request != _request) return;
         await _audio.setUrl(url);
         await _audio.setSpeed(1);
       }
       if (request != _request) return;
       _resume();
+      if (hasNext) prepare(_queue[_index + 1]);
     } on Exception {
       if (request != _request) return;
       failed = true;

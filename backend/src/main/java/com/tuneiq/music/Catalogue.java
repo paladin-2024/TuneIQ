@@ -21,7 +21,8 @@ public class Catalogue {
     private static final int TOO_MANY_REQUESTS = 4;
 
     private final RestClient http;
-    private final AnswerCache cache = new AnswerCache(Duration.ofMinutes(10));
+    /** Artists, releases and charts change slowly, and a new taste needs about 90 answers. */
+    private final AnswerCache cache = new AnswerCache(Duration.ofHours(12));
 
     @Autowired
     Catalogue() {

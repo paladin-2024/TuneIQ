@@ -1,6 +1,14 @@
 import 'dart:ui';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+
+final _store = CacheManager(Config('covers', maxNrOfCacheObjects: 1000));
+
+/// Pictures stay on the phone, so they are only downloaded once.
+ImageProvider Function(String url) pictureAt = (url) =>
+    CachedNetworkImageProvider(url, cacheManager: _store);
 
 /// A cover or a photo; a plain square while it loads or when it cannot.
 class Artwork extends StatelessWidget {
@@ -27,8 +35,8 @@ class Artwork extends StatelessWidget {
         color: Theme.of(context).colorScheme.surfaceContainerHigh,
         child: url.isEmpty
             ? null
-            : Image.network(
-                address(url, size),
+            : Image(
+                image: pictureAt(address(url, size)),
                 fit: BoxFit.cover,
                 excludeFromSemantics: true,
                 gaplessPlayback: true,

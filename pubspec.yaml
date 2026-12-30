@@ -44,6 +44,8 @@ dependencies:
   crypto: ^3.0.8
   qr: ^3.0.3
   mobile_scanner: ^7.5.0
+  cached_network_image: ^4.1.2
+  flutter_cache_manager: ^3.6.0
 
 dev_dependencies:
   flutter_test:
