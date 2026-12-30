@@ -36,6 +36,9 @@ class _TastePageState extends State<TastePage> {
   bool _failed = false;
   Map<double, Future<Song?>> _ready = {};
 
+  /// Made for either answer to the last clip.
+  final _playlists = <double, Playlists>{};
+
   int get _judged => _answers.where((v) => v.value != 0).length;
   bool get _loved => _answers.any((v) => v.value > 0);
 
@@ -101,19 +104,32 @@ class _TastePageState extends State<TastePage> {
     for (final value in [Vote.love, Vote.no]) {
       if (!_isLast(value) || _song != song) return;
       try {
-        await api.playlists(
+        final made = await api.playlists(
           [...library.taste, ..._answers, Vote.song(song, value)],
           library.adventure,
           library.recentSongs,
         );
+        if (!mounted || _song != song) return;
+        _playlists[value] = made;
+        for (final cover in _firstCovers(made)) {
+          precacheImage(pictureAt(cover), context, onError: (_, _) {});
+        }
       } on Exception {
         // Home asks again.
       }
-      if (!mounted) return;
     }
   }
 
+  /// What Home shows before the user scrolls.
+  static Set<String> _firstCovers(Playlists lists) => {
+    for (final songs in lists.values)
+      if (songs.isNotEmpty) songs.first.cover,
+    for (final song in (lists['your_sound'] ?? <Song>[]).take(5))
+      Artwork.address(song.cover, 50),
+  };
+
   Future<void> _next([Future<Song?>? ready]) async {
+    _playlists.clear();
     setState(() {
       _listening = true;
       _song = null;
@@ -146,7 +162,10 @@ class _TastePageState extends State<TastePage> {
   void _finish() {
     player.stop();
     if (Navigator.canPop(context)) Navigator.pop(context);
+    // Later, Home keeps its playlists until the user updates them.
+    final made = library.hasTaste ? null : _playlists[_answers.last.value];
     library.finishTaste([..._genres], _answers);
+    if (made != null) library.keepPlaylists(made);
   }
 
   /// Every clip was heard and none was loved.
