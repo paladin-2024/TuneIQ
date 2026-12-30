@@ -86,6 +86,21 @@ MockClient backend({Set<String> broken = const {}, List<Request>? log}) =>
               'discover': [pick(song(13, 'Higher'), 70)],
               'throwbacks': [],
             },
+            '/daily' => {
+              'mixes': [
+                {
+                  'artists': ['Tems', 'Queen'],
+                  'songs': [
+                    pick(song(20, 'Dawn'), 90),
+                    pick(song(21, 'Noon'), 80),
+                  ],
+                },
+                {
+                  'artists': ['Queen'],
+                  'songs': [pick(song(22, 'Dusk'), 70)],
+                },
+              ],
+            },
             '/map' => {
               'stars': [star('Tems', 0, 0), star('Queen', 0.3, 0.2)],
               'you': star('Tems', 0, 0),
@@ -326,7 +341,7 @@ void main() {
       await tester.tap(find.byTooltip('Save Free Mind'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Update'));
-      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
       expect(find.textContaining('Couldn’t update'), findsOneWidget);
       expect(find.text('Your sound'), findsOneWidget);
     });
@@ -655,6 +670,78 @@ void main() {
       expect(find.text('Road trip'), findsOneWidget);
     });
   });
+
+  testWidgets('makes mixes for the day, and keeps the one you like', (
+    tester,
+  ) async {
+    final log = <Request>[];
+    library.pick([tems]);
+    await run(tester, client: backend(log: log), () async {
+      await tester.scrollUntilVisible(
+        find.text('Around Queen'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('Tems and Queen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tems and Queen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dawn'), findsOneWidget);
+      await tester.tap(find.text('Keep'));
+      await tester.pumpAndSettle();
+      expect(find.text('Keep'), findsNothing);
+      expect(library.mixes.single.title, 'Tems and Queen');
+      expect(library.outdated, isFalse);
+      // A mix of the user's own never gets the name of one of today's.
+      expect(library.freeTitle('Around Queen'), 'Around Queen 2');
+    });
+    expect(log.where((r) => r.url.path == '/daily'), hasLength(1));
+    final saved = Library();
+    await saved.load();
+    expect(saved.daily, hasLength(2));
+    expect(saved.stale, isFalse);
+    expect(saved.recentSongs, isEmpty);
+  });
+
+  for (final online in [true, false]) {
+    testWidgets(
+      'a new day ${online ? 'renews' : 'offline keeps'} the playlists',
+      (tester) async {
+        library.pick([tems]);
+        await library.keepPlaylists({
+          'your_sound': [song(50, 'Yesterday')],
+        });
+        final prefs = await SharedPreferences.getInstance();
+        for (final key in ['playlists_day', 'suggested']) {
+          await prefs.setString(
+            key,
+            prefs
+                .getString(key)!
+                .replaceAll(RegExp(r'\d{4}-\d\d-\d\d'), '2026-01-01'),
+          );
+        }
+        library = Library();
+        await library.load();
+        library.onboarded = true;
+        expect(library.stale, isTrue);
+        expect(library.recentSongs, [50]);
+
+        final log = <Request>[];
+        final broken = online ? <String>{} : {'/playlists', '/daily'};
+        await run(tester, client: backend(log: log, broken: broken), () async {
+          await settle(tester);
+          expect(find.text('Your sound'), findsOneWidget);
+          expect(find.text('Yesterday'), online ? findsNothing : findsWidgets);
+          expect(library.stale, !online);
+          expect(library.daily, online ? hasLength(2) : isNull);
+        });
+        for (final path in ['/playlists', '/daily']) {
+          final asked = log.singleWhere((r) => r.url.path == path);
+          expect(jsonDecode(asked.body)['recent'], [50]);
+        }
+      },
+    );
+  }
 
   testWidgets('says so when nothing matches', (tester) async {
     library.pick([tems]);

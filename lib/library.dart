@@ -55,14 +55,13 @@ class Library extends ChangeNotifier {
     _artists = [for (final a in read('artists')) Artist.fromJson(a)];
     _pickedSongs = [for (final s in read('picked_songs')) Song.fromJson(s)];
     _songs = [for (final s in read('songs')) Song.fromJson(s)];
-    _mixes = [
-      for (final mix in read('mixes'))
-        (
-          title: mix['title'],
-          songs: [for (final s in mix['songs']) Song.fromJson(s)],
-          // Mixes from before they counted have none.
-          seeds: [for (final v in mix['seeds'] ?? []) Vote.fromJson(v)],
-        ),
+    _mixes = [for (final mix in read('mixes')) _mix(mix)];
+    _daily = [for (final mix in read('daily')) _mix(mix)];
+    _dailyDay = prefs.getString('daily_day') ?? '';
+    _playlistsDay = prefs.getString('playlists_day') ?? '';
+    _suggested = [
+      for (final s in read('suggested'))
+        (day: s['day'], ids: {...(s['ids'] as List).cast<int>()}),
     ];
     _podcasts = [for (final p in read('podcasts')) Podcast.fromJson(p)];
     _started = [
@@ -73,6 +72,22 @@ class Library extends ChangeNotifier {
         ),
     ];
   }
+
+  static Mix _mix(Map json) => (
+    title: json['title'],
+    songs: [for (final s in json['songs']) Song.fromJson(s)],
+    // Mixes from before they counted have none.
+    seeds: [for (final v in json['seeds'] ?? []) Vote.fromJson(v)],
+  );
+
+  static Map _mixJson(Mix mix) => {
+    'title': mix.title,
+    'songs': mix.songs,
+    'seeds': mix.seeds,
+  };
+
+  /// Such as 2026-12-29.
+  static String get _today => '${DateTime.now()}'.substring(0, 10);
 
   /// Oldest first. A new vote on a song replaces the one before.
   List<Vote> get votes => _votes;
@@ -96,6 +111,10 @@ class Library extends ChangeNotifier {
   /// The last playlists, so the app opens with them.
   Playlists? playlists;
   String _madeFrom = '';
+  String _playlistsDay = '';
+
+  /// Whether the playlists are from another day.
+  bool get stale => _playlistsDay != _today;
 
   /// Whether the user has judged something since they were made.
   bool get outdated => playlists != null && _madeFrom != _tasteKey;
@@ -121,7 +140,7 @@ class Library extends ChangeNotifier {
 
   /// Bets on the best match the user has not judged, once a day.
   void placeBet() {
-    final day = '${DateTime.now()}'.substring(0, 10);
+    final day = _today;
     if (_bets.lastOrNull?.day == day) return;
     final open = [
       for (final song in playlists?.values.expand((songs) => songs) ?? <Song>[])
@@ -141,11 +160,68 @@ class Library extends ChangeNotifier {
   Future<void> keepPlaylists(Playlists fresh) async {
     playlists = fresh;
     _madeFrom = _tasteKey;
+    _playlistsDay = _today;
+    _suggest(fresh.values.expand((songs) => songs));
     placeBet();
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('playlists', jsonEncode(fresh));
     await prefs.setString('playlists_from', _madeFrom);
+    await prefs.setString('playlists_day', _playlistsDay);
+  }
+
+  List<Mix> _daily = [];
+  String _dailyDay = '';
+
+  /// Today's mixes; null until they are made.
+  List<Mix>? get daily => _dailyDay == _today ? _daily : null;
+
+  Future<void> keepDaily(List<Mix> made) async {
+    _daily = [];
+    for (final mix in made) {
+      _daily = [
+        ..._daily,
+        (title: freeTitle(mix.title), songs: mix.songs, seeds: mix.seeds),
+      ];
+    }
+    _dailyDay = _today;
+    _suggest(made.expand((mix) => mix.songs));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('daily_day', _dailyDay);
+    await _save('daily', [for (final mix in _daily) _mixJson(mix)]);
+  }
+
+  /// The songs of the playlists and daily mixes, by day, newest last.
+  List<({String day, Set<int> ids})> _suggested = [];
+
+  /// What was suggested on the last days before today, at most as many as the
+  /// backend takes.
+  List<int> get recentSongs => {
+    for (final s in _suggested.reversed)
+      if (s.day != _today) ...s.ids,
+  }.take(1000).toList();
+
+  void _suggest(Iterable<Song> songs) {
+    final today = _today;
+    final before = [..._suggested.where((s) => s.day != today)];
+    _suggested = [
+      ...before.skip(before.length > 4 ? before.length - 4 : 0),
+      (
+        day: today,
+        ids: {
+          for (final s in _suggested)
+            if (s.day == today) ...s.ids,
+          for (final song in songs) song.id,
+        },
+      ),
+    ];
+    _save('suggested', [
+      for (final s in _suggested)
+        {
+          'day': s.day,
+          'ids': [...s.ids],
+        },
+    ]);
   }
 
   bool get hasTaste => taste.any((vote) => vote.value > 0);
@@ -273,10 +349,11 @@ class Library extends ChangeNotifier {
   void keepMix(Mix mix) =>
       _setMixes([mix, ..._mixes.where((m) => m.title != mix.title).take(29)]);
 
-  /// [title], or with a number behind it when another mix has it.
+  /// [title], or with a number behind it when another mix has it, also one of
+  /// today's.
   String freeTitle(String title) {
     var free = title;
-    for (var i = 2; _mixes.any((m) => m.title == free); i++) {
+    for (var i = 2; [..._mixes, ..._daily].any((m) => m.title == free); i++) {
       free = '$title $i';
     }
     return free;
@@ -292,10 +369,7 @@ class Library extends ChangeNotifier {
 
   void _setMixes(List<Mix> mixes) {
     _mixes = mixes;
-    _save('mixes', [
-      for (final mix in mixes)
-        {'title': mix.title, 'songs': mix.songs, 'seeds': mix.seeds},
-    ]);
+    _save('mixes', [for (final mix in mixes) _mixJson(mix)]);
   }
 
   bool isSaved(Song song) => _songs.any((s) => s.id == song.id);

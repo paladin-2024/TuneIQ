@@ -47,10 +47,18 @@ class _HomePageState extends State<HomePage> {
       library.placeBet();
       return kept;
     }
-    final taste = library.taste;
-    final fresh = await api.playlists(taste, library.adventure);
-    library.keepPlaylists(fresh);
-    return fresh;
+    try {
+      final fresh = await api.playlists(
+        library.taste,
+        library.adventure,
+        library.recentSongs,
+      );
+      library.keepPlaylists(fresh);
+      return fresh;
+    } on Exception {
+      if (kept == null) rethrow;
+      return kept;
+    }
   }
 
   /// The old playlists stay up while the new ones are made.
@@ -105,7 +113,7 @@ typedef _Playlist = ({String title, String about, List<Song> songs});
 class _Crate extends StatefulWidget {
   final List<_Playlist> lists;
   final bool busy;
-  final VoidCallback onUpdate;
+  final Future<void> Function() onUpdate;
 
   const _Crate(this.lists, {required this.busy, required this.onUpdate});
 
@@ -118,6 +126,34 @@ class _CrateState extends State<_Crate> {
 
   final _sleeves = PageController(viewportFraction: 0.74);
   int _front = 0;
+  bool _mixing = false;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // While music plays, the app can stay open for days.
+    _lifecycle = AppLifecycleListener(onResume: _renew);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _renew());
+  }
+
+  /// Makes the playlists and mixes of a new day.
+  Future<void> _renew() async {
+    if (_mixing || !library.stale && library.daily != null) return;
+    setState(() => _mixing = true);
+    // One after the other: Deezer only takes so many requests at a time.
+    if (library.stale) await widget.onUpdate();
+    if (library.daily == null) {
+      try {
+        await library.keepDaily(
+          await api.dailyMixes(library.taste, library.recentSongs),
+        );
+      } on Exception {
+        // Home works without, and tries again when the app is opened.
+      }
+    }
+    if (mounted) setState(() => _mixing = false);
+  }
 
   @override
   void didUpdateWidget(_Crate old) {
@@ -127,6 +163,7 @@ class _CrateState extends State<_Crate> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _sleeves.dispose();
     super.dispose();
   }
@@ -250,6 +287,7 @@ class _CrateState extends State<_Crate> {
                 ],
               ),
             ),
+            DailyMixes(busy: _mixing),
             const MixRow(),
             const DailyBet(),
             const SizedBox(height: 36),
@@ -349,7 +387,8 @@ class _MakeMix extends StatelessWidget {
   }
 }
 
-/// The playlists only change when asked, never under the user's finger.
+/// During the day the playlists only change when asked, never under the user's
+/// finger.
 class _Outdated extends StatelessWidget {
   final bool busy;
   final VoidCallback onUpdate;
