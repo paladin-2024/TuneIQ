@@ -1,5 +1,9 @@
-package com.tuneiq;
+package com.tuneiq.taste;
 
+import com.tuneiq.common.Names;
+import com.tuneiq.music.Artist;
+import com.tuneiq.music.Catalogue;
+import com.tuneiq.music.Song;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -25,19 +29,19 @@ import org.springframework.web.client.RestClientException;
 
 /** Chooses songs for someone from their votes. The votes come with every request: nothing about anyone is kept here. */
 @Service
-class Suggester {
+public class Suggester {
     /** Artists the taste model does not have cost a catalogue request each. */
     private static final int LOOKUPS = 6;
 
     /** @param value 1 for love, -1 for not for me, and less for weaker signs such as a skip */
-    record Vote(long songId, long artistId, String artist, double value) {
+    public record Vote(long songId, long artistId, String artist, double value) {
     }
 
     /** @param match 0 to 100, @param because the loved artists that speak most for it */
-    record Pick(Song song, int match, List<String> because) {
+    public record Pick(Song song, int match, List<String> because) {
     }
 
-    record Playlists(List<Pick> yourSound, List<Pick> newForYou, List<Pick> discover, List<Pick> hiddenGems,
+    public record Playlists(List<Pick> yourSound, List<Pick> newForYou, List<Pick> discover, List<Pick> hiddenGems,
             List<Pick> throwbacks) {
     }
 
@@ -56,7 +60,7 @@ class Suggester {
     }
 
     /** The song whose answer teaches the most, leaning towards what the person may like; none when all were heard. */
-    Optional<Song> next(List<String> sources, List<Vote> votes) {
+    public Optional<Song> next(List<String> sources, List<Vote> votes) {
         var profile = profile(votes);
         var heard = votes.stream().map(Vote::artistId).collect(Collectors.toSet());
         Song best = null;
@@ -82,14 +86,14 @@ class Suggester {
     }
 
     /** @param match 0 to 100 */
-    record Star(String artist, float x, float y, float known, int match) {
+    public record Star(String artist, float x, float y, float known, int match) {
     }
 
     /** @param you the star in the middle of what the person would love most; null without votes */
-    record Sky(List<Star> stars, Star you) {
+    public record Sky(List<Star> stars, Star you) {
     }
 
-    Sky sky(List<Vote> votes) {
+    public Sky sky(List<Vote> votes) {
         var profile = profile(votes);
         Function<Taste.Known, Star> star = artist -> new Star(artist.name(), artist.x(), artist.y(), artist.known(),
                 taste.match(profile.liking(artist.vector())));
@@ -107,7 +111,7 @@ class Suggester {
     }
 
     /** Songs for two people. A song counts as much as the one who likes it least. */
-    List<Pick> blend(List<Vote> mine, List<Vote> theirs) {
+    public List<Pick> blend(List<Vote> mine, List<Vote> theirs) {
         var me = profile(mine);
         var them = profile(theirs);
         ToDoubleFunction<float[]> score = v -> Math.min(me.liking(v), them.liking(v));
@@ -139,7 +143,7 @@ class Suggester {
      *
      * @param recent songs from the last days, which only come when nothing else is left
      */
-    Playlists playlists(List<Vote> votes, double adventure, Set<Long> recent) {
+    public Playlists playlists(List<Vote> votes, double adventure, Set<Long> recent) {
         var profile = profile(votes);
         ToDoubleFunction<float[]> score = v -> profile.liking(v) + Math.clamp(adventure, 0, 1) * 0.6 * profile.doubt(v);
         var judged = votes.stream().map(vote -> Names.plain(vote.artist())).collect(Collectors.toSet());
@@ -187,7 +191,7 @@ class Suggester {
     }
 
     /** @param artists the loved ones it is made around */
-    record Daily(List<String> artists, List<Pick> songs) {
+    public record Daily(List<String> artists, List<Pick> songs) {
     }
 
     private record Placed(Artist artist, float[] vector) {
@@ -198,7 +202,7 @@ class Suggester {
      *
      * @param recent songs from the last days, which are left out
      */
-    List<Daily> daily(List<Vote> votes, Set<Long> recent) {
+    public List<Daily> daily(List<Vote> votes, Set<Long> recent) {
         var profile = profile(votes);
         var loved = loved(votes).toList();
         var names = loved.stream().map(artist -> Names.plain(artist.name())).collect(Collectors.toSet());

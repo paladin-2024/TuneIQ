@@ -1,10 +1,13 @@
-package com.tuneiq;
+package com.tuneiq.taste;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.tuneiq.Suggester.Vote;
+import com.tuneiq.music.Artist;
+import com.tuneiq.music.Catalogue;
+import com.tuneiq.music.Song;
+import com.tuneiq.taste.Suggester.Vote;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;

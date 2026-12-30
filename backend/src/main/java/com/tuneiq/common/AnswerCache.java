@@ -1,4 +1,4 @@
-package com.tuneiq;
+package com.tuneiq.common;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -9,7 +9,7 @@ import java.util.function.Supplier;
 import tools.jackson.databind.JsonNode;
 
 /** Keeps the answers of a public API for a while, the most used ones when there are too many. */
-class AnswerCache {
+public class AnswerCache {
     private static final int SIZE = 1000;
 
     private record Cached(JsonNode body, Instant at) {
@@ -23,11 +23,11 @@ class AnswerCache {
         }
     });
 
-    AnswerCache(Duration fresh) {
+    public AnswerCache(Duration fresh) {
         this.fresh = fresh;
     }
 
-    JsonNode get(String key, Supplier<JsonNode> fetch) {
+    public JsonNode get(String key, Supplier<JsonNode> fetch) {
         var cached = answers.get(key);
         if (cached != null && cached.at.plus(fresh).isAfter(Instant.now())) {
             return cached.body;

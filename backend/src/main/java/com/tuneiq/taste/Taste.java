@@ -1,5 +1,6 @@
-package com.tuneiq;
+package com.tuneiq.taste;
 
+import com.tuneiq.common.Names;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;

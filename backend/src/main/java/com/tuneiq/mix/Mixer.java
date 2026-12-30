@@ -1,5 +1,8 @@
-package com.tuneiq;
+package com.tuneiq.mix;
 
+import com.tuneiq.common.Names;
+import com.tuneiq.music.Catalogue;
+import com.tuneiq.music.Song;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -16,7 +19,7 @@ import org.springframework.web.client.RestClientException;
 
 /** Makes a mix for a few artists and songs from the catalogue's radio and, for those it knows, the recommender. */
 @Service
-class Mixer {
+public class Mixer {
     private static final int MIX_SIZE = 30;
     private static final int SONGS_PER_ARTIST = 2;
     /** Shared by the artists and songs of one mix: each pick costs a catalogue search. */
@@ -32,7 +35,7 @@ class Mixer {
     }
 
     /** The chosen songs come first, however many are by one artist. */
-    List<Song> mix(List<Long> artistIds, List<Long> songIds) {
+    public List<Song> mix(List<Long> artistIds, List<Long> songIds) {
         var chosen = parallel(songIds, id -> () -> catalogue.song(id));
         int picks = Math.max(2, MODEL_PICKS / (artistIds.size() + songIds.size()));
         var sources = new ArrayList<Callable<List<Song>>>();
