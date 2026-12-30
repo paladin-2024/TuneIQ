@@ -1,11 +1,11 @@
 {
-    "name": "music_recommendation_system_frontend",
-    "short_name": "music_recommendation_system_frontend",
+    "name": "TuneIQ",
+    "short_name": "TuneIQ",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Music Recommendation System wit an ml model",
+    "background_color": "#17181B",
+    "theme_color": "#17181B",
+    "description": "Mixes made from the artists you like",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

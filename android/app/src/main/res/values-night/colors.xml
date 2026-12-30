@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surface">#17181B</color>
+    <color name="logo_record">#EDEDEE</color>
+    <color name="on_surface_variant">#A9ABB1</color>
+    <color name="surface_container_high">#2C2E33</color>
+</resources>
