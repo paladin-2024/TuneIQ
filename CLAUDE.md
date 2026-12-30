@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-TuneIQ is a music recommendation system: a Flutter app at the repo root (Dart package `music_recommendation_system_frontend`) and a Spring Boot backend in `backend/`. See `README.md` for how to run both.
+TuneIQ is a music recommendation system: a Flutter app at the repo root (Dart package `music_recommendation_system_frontend`, app ID `tech.nzabb.tuneiq`) and a Spring Boot backend in `backend/`. See `README.md` for how to run both.
 
 ## Commands
 

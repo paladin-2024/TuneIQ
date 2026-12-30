@@ -8,7 +8,7 @@
 PRODUCT_NAME = music_recommendation_system_frontend
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.example.musicRecommendationSystemFrontend
+PRODUCT_BUNDLE_IDENTIFIER = tech.nzabb.tuneiq
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2025 com.example. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2025 TuneIQ. All rights reserved.
