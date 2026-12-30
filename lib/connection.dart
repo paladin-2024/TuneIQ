@@ -55,9 +55,15 @@ class Connection extends BaseClient {
 
   /// For what does no harm twice. Spotify would make two playlists.
   late final _again = RetryClient(
-    _inner,
-    retries: 2,
-    whenError: (error, _) => error is ClientException,
+    RetryClient(
+      _inner,
+      retries: 2,
+      when: (_) => false,
+      whenError: (error, _) => error is ClientException,
+    ),
+    // An update of the backend takes about ten seconds.
+    retries: 6,
+    when: (response) => const {500, 502, 503}.contains(response.statusCode),
   );
   final _kept = <Uri, (DateTime, Response)>{};
 
