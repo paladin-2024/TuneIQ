@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'artist_avatar.dart';
 import 'logo.dart';
 import 'podcast_tile.dart';
 import 'record_cover.dart';
@@ -257,6 +258,8 @@ class _Brand extends StatelessWidget {
     children: [
       const Logo(size: 30),
       Text('TuneIQ', style: display(20)),
+      const Spacer(),
+      const Flexible(flex: 4, child: Bone(width: 142, height: 48, radius: 24)),
     ],
   );
 }
@@ -299,13 +302,10 @@ class ArtistGridSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Loading',
-    child: GridView.count(
+    child: GridView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 3,
-      childAspectRatio: 0.78,
-      crossAxisSpacing: 18,
-      mainAxisSpacing: 14,
+      gridDelegate: ArtistAvatar.grid(context),
       children: [
         for (var i = 0; i < 12; i++)
           LayoutBuilder(builder: (_, box) => _Artist(box.maxWidth)),

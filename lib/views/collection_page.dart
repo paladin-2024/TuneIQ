@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../api.dart' as api;
+import '../library.dart';
 import '../models.dart';
 import '../player.dart';
 import '../theme.dart';
@@ -8,6 +10,7 @@ import '../widgets/artist_avatar.dart';
 import '../widgets/artwork.dart';
 import '../widgets/loader.dart';
 import '../widgets/message.dart';
+import '../widgets/name_dialog.dart';
 import '../widgets/record_cover.dart';
 import '../widgets/round_back_button.dart';
 import '../widgets/skeleton.dart';
@@ -15,11 +18,73 @@ import '../widgets/song_tile.dart';
 import '../widgets/spotify_button.dart';
 
 /// A mix or a genre.
-class CollectionPage extends StatelessWidget {
+class CollectionPage extends StatefulWidget {
   final String title;
   final Future<Listing> Function() load;
 
-  const CollectionPage({super.key, required this.title, required this.load});
+  /// Whether it is one of the user's mixes, which can be deleted.
+  final bool _mix;
+
+  const CollectionPage({super.key, required this.title, required this.load})
+    : _mix = false;
+
+  /// Makes a mix from artists and songs, and keeps it.
+  CollectionPage.mix(
+    this.title, {
+    super.key,
+    Iterable<int> artists = const [],
+    Iterable<int> songs = const [],
+  }) : _mix = true,
+       load = (() async {
+         final made = await api.mix(artists: artists, songs: songs);
+         if (made.songs.isNotEmpty) {
+           library.keepMix((title: title, songs: made.songs));
+         }
+         return made;
+       });
+
+  CollectionPage.kept(Mix mix, {super.key})
+    : title = mix.title,
+      _mix = true,
+      load = (() async => (artists: <Artist>[], songs: mix.songs));
+
+  @override
+  State<CollectionPage> createState() => _CollectionPageState();
+}
+
+class _CollectionPageState extends State<CollectionPage> {
+  late String _title = widget.title;
+
+  Future<void> _rename() async {
+    final name = await askName(
+      context,
+      title: 'Rename this mix',
+      suggestion: _title,
+      action: 'Save',
+    );
+    if (name == null || name == _title || !mounted) return;
+    final before = _title;
+    setState(() => _title = library.freeTitle(name));
+    library.renameMix(before, _title);
+  }
+
+  void _delete(Mix mix) {
+    final messenger = ScaffoldMessenger.of(context);
+    library.dropMix(mix.title);
+    Navigator.pop(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          content: const Text('Mix deleted'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => library.keepMix(mix),
+          ),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -28,9 +93,40 @@ class CollectionPage extends StatelessWidget {
       backgroundColor: Colors.transparent,
       scrolledUnderElevation: 0,
       leading: const RoundBackButton(),
+      actions: [
+        if (widget._mix)
+          ListenableBuilder(
+            listenable: library,
+            builder: (context, _) {
+              final mix = library.mixes
+                  .where((m) => m.title == _title)
+                  .firstOrNull;
+              return mix == null
+                  ? const SizedBox()
+                  : Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          RoundButton(
+                            label: 'Rename this mix',
+                            icon: HugeIcons.strokeRoundedPencilEdit02,
+                            onPressed: _rename,
+                          ),
+                          RoundButton(
+                            label: 'Delete this mix',
+                            icon: HugeIcons.strokeRoundedDelete02,
+                            onPressed: () => _delete(mix),
+                          ),
+                        ],
+                      ),
+                    );
+            },
+          ),
+      ],
     ),
     body: Loader(
-      load: load,
+      load: widget.load,
       skeleton: const Skeleton.collection(),
       builder: (data, _) {
         final songs = data.songs;
@@ -43,7 +139,7 @@ class CollectionPage extends StatelessWidget {
         }
         return CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(child: _Header(title, songs)),
+            SliverToBoxAdapter(child: _Header(_title, songs)),
             if (data.artists.isNotEmpty)
               SliverToBoxAdapter(
                 child: Padding(
@@ -100,7 +196,12 @@ class _Header extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 6,
                           children: [
-                            Text(title, style: display(30)),
+                            Text(
+                              title,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: display(30),
+                            ),
                             Text('${songs.length} songs'),
                           ],
                         ),

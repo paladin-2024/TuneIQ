@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../api.dart' as api;
 import '../constants.dart';
 import '../library.dart';
 import '../theme.dart';
+import '../widgets/artist_avatar.dart';
 import '../widgets/message.dart';
+import '../widgets/mix_row.dart';
 import '../widgets/song_tile.dart';
 import 'collection_page.dart';
+import 'pick_page.dart';
 
 class SavedPage extends StatelessWidget {
   const SavedPage({super.key});
@@ -19,56 +21,68 @@ class SavedPage extends StatelessWidget {
         listenable: library,
         builder: (context, _) {
           final songs = library.songs;
-          if (songs.isEmpty) {
-            return const Message(
+          if (songs.isEmpty && library.mixes.isEmpty) {
+            return Message(
               icon: 'bookmark-fav',
-              title: 'No saved songs yet',
-              text: 'Tap the heart on a song and it stays here.',
+              title: 'Nothing saved yet',
+              text: 'Songs you tap the heart on and mixes you make stay here.',
+              action: 'Make a mix',
+              onAction: () => makeMix(context),
             );
           }
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Saved', style: display(30)),
-                      const SizedBox(height: 18),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () {
-                                final seeds = songs
-                                    .take(maxPicks)
-                                    .map((s) => s.id);
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => CollectionPage(
-                                      title: 'Mix from your saved songs',
-                                      load: () => api.mix(songs: seeds),
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: const Text('Make a mix from these'),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          PlayAllButton(songs),
-                        ],
-                      ),
-                    ],
-                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  child: Text('Saved', style: display(30)),
                 ),
               ),
-              SliverList.builder(
-                itemCount: songs.length,
-                itemBuilder: (_, i) => SongTile(songs, i),
-              ),
+              const SliverToBoxAdapter(child: MixRow()),
+              if (songs.isNotEmpty) ...[
+                if (library.mixes.isNotEmpty)
+                  const SliverToBoxAdapter(child: SectionTitle('Your songs')),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      library.mixes.isEmpty ? 18 : 0,
+                      20,
+                      16,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              final seeds = songs
+                                  .take(maxPicks)
+                                  .map((s) => s.id);
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => CollectionPage.mix(
+                                    'Mix from your saved songs',
+                                    songs: seeds,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: const Text('Make a mix from these'),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        PlayAllButton(songs),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverList.builder(
+                  itemCount: songs.length,
+                  itemBuilder: (_, i) => SongTile(songs, i),
+                ),
+              ],
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           );
         },

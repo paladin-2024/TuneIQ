@@ -68,8 +68,10 @@ class ArtistPage extends StatelessWidget {
                               onPressed: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) =>
-                                      _mixPage(artist.id, artist.name),
+                                  builder: (_) => CollectionPage.mix(
+                                    '${artist.name} mix',
+                                    artists: [artist.id],
+                                  ),
                                 ),
                               ),
                               child: const Text('Make a mix'),
@@ -108,8 +110,3 @@ class ArtistPage extends StatelessWidget {
     );
   }
 }
-
-CollectionPage _mixPage(int artistId, String name) => CollectionPage(
-  title: '$name mix',
-  load: () => api.mix(artists: [artistId]),
-);

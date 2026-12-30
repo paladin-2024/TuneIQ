@@ -38,6 +38,17 @@ class MixerTest {
     }
 
     @Test
+    void keepsEveryChosenSongOnce() {
+        var catalogue = mock(Catalogue.class);
+        for (long id = 1; id <= 3; id++) {
+            when(catalogue.song(id)).thenReturn(song(id, "Song " + id, 1));
+        }
+        when(catalogue.radio(1)).thenReturn(List.of(song(8, "SONG 2", 1), song(9, "Radio", 2)));
+        assertThat(new Mixer(catalogue, mock(Recommender.class)).mix(List.of(), List.of(1L, 2L, 3L)))
+                .extracting(Song::id).containsExactly(1L, 2L, 3L, 9L);
+    }
+
+    @Test
     void aSongMixStartsWithTheSongAndComparesThatSong() {
         var other = new Track("artist 1", "Other", "", 0, "", null);
         var seed = new Track("artist 1", "the seed", "", 0, "", null);

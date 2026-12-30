@@ -572,6 +572,78 @@ void main() {
     });
   });
 
+  testWidgets('a mix is made from Home, kept, and can be deleted', (
+    tester,
+  ) async {
+    final log = <Request>[];
+    library.pick([tems]);
+    await run(tester, client: backend(log: log), () async {
+      expect(find.text('Your mixes'), findsNothing);
+      await tester.tap(find.text('Make a mix'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tems').last);
+      await tester.tap(find.text('Queen'));
+      // A search shows artists and songs together.
+      await tester.enterText(find.byType(TextField), 'free');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Queen'), findsOneWidget);
+      await tester.tap(find.text('Free Mind'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Make mix'));
+      await tester.pumpAndSettle();
+      expect(find.text('Name your mix'), findsOneWidget);
+      expect(find.text('Tems, Queen and Free Mind'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, ' ');
+      await tester.pump();
+      await tester.tap(find.text('Make mix').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Name your mix'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'Sunday');
+      await tester.pump();
+      await tester.tap(find.text('Make mix').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Sunday'), findsOneWidget);
+      expect(find.text('Add to Spotify'), findsOneWidget);
+      // A name another mix has must not replace that one.
+      expect(library.freeTitle('Sunday'), 'Sunday 2');
+      await tester.tap(find.byTooltip('Rename this mix'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Road trip');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Road trip'), findsOneWidget);
+      final asked = log.lastWhere((r) => r.url.path == '/mix').url;
+      expect(asked.queryParameters, {'artists': '1,2', 'songs': '10'});
+      final saved = Library();
+      await saved.load();
+      expect(saved.mixes.single.title, 'Road trip');
+      expect(saved.mixes.single.songs, hasLength(3));
+      // A mix is no judgement.
+      expect(saved.taste, hasLength(1));
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Your mixes'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Saved').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Your mixes'), findsOneWidget);
+      await tester.tap(find.text('Road trip'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Delete this mix'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing saved yet'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Road trip'), findsOneWidget);
+    });
+  });
+
   testWidgets('says so when nothing matches', (tester) async {
     library.pick([tems]);
     await run(tester, () async {
@@ -633,6 +705,7 @@ void main() {
         await check();
         player.stop();
         library.pick([tems, queen]);
+        library.keepMix((title: 'Tems and Queen', songs: songs));
         await settle(tester);
         await tester.tap(find.byTooltip('Save Free Mind'));
         await tester.tap(find.byTooltip('Play all'));
