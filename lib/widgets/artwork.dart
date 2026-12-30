@@ -10,9 +10,15 @@ class Artwork extends StatelessWidget {
 
   const Artwork(this.url, {super.key, this.size, this.radius = 8});
 
+  /// What an [Artwork] of this [size] shows.
+  static String address(String url, double? size) => size != null && size <= 80
+      ? url
+            .replaceFirst('500x500', '250x250')
+            .replaceFirst('600x600', '250x250')
+      : url;
+
   @override
   Widget build(BuildContext context) {
-    final small = size != null && size! <= 80;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: Container(
@@ -22,11 +28,7 @@ class Artwork extends StatelessWidget {
         child: url.isEmpty
             ? null
             : Image.network(
-                small
-                    ? url
-                          .replaceFirst('500x500', '250x250')
-                          .replaceFirst('600x600', '250x250')
-                    : url,
+                address(url, size),
                 fit: BoxFit.cover,
                 excludeFromSemantics: true,
                 gaplessPlayback: true,

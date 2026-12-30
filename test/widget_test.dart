@@ -158,6 +158,12 @@ void main() {
     }
   }
 
+  /// Images never load in a test, so the splash waits as long as it ever does.
+  Future<void> splash(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 4));
+    await settle(tester);
+  }
+
   testWidgets('welcomes a new user once, then lets them pick', (tester) async {
     library.onboarded = false;
     await runWithClient(() async {
@@ -165,7 +171,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('TuneIQ'), findsOneWidget);
       expect(find.text('Get started'), findsNothing);
-      await settle(tester);
+      await splash(tester);
       await tester.tap(find.text('Get started'));
       await settle(tester);
       expect(find.text('Judge by ear'), findsOneWidget);
@@ -191,8 +197,7 @@ void main() {
     library.onboarded = false;
     await runWithClient(() async {
       await tester.pumpWidget(const MyApp());
-      await settle(tester);
-      await settle(tester);
+      await splash(tester);
       await tester.tap(find.text('Get started'));
       await settle(tester);
       await tester.tap(find.text('Skip'));

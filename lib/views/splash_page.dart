@@ -6,9 +6,11 @@ import '../widgets/logo.dart';
 /// Starts as the system's splash screen, the same logo in the same place, then
 /// turns the record once under the tonearm.
 class SplashPage extends StatefulWidget {
+  /// What the next page needs. The splash waits for it, but not for long.
+  final Future<void> Function() prepare;
   final VoidCallback onDone;
 
-  const SplashPage({super.key, required this.onDone});
+  const SplashPage({super.key, required this.prepare, required this.onDone});
 
   @override
   State<SplashPage> createState() => _SplashPageState();
@@ -33,9 +35,14 @@ class _SplashPageState extends State<SplashPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final ready = widget.prepare().timeout(
+        const Duration(seconds: 4),
+        onTimeout: () {},
+      );
       if (!MediaQuery.disableAnimationsOf(context)) {
         await _time.forward().orCancel.onError<TickerCanceled>((_, _) {});
       }
+      await ready;
       if (mounted) widget.onDone();
     });
   }
