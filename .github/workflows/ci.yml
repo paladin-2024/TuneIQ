@@ -38,11 +38,20 @@ jobs:
     concurrency: deploy
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      # Updating restarts the backend, so not for a change to the app. Started by hand, it always updates.
+      - id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: git diff --quiet "$BEFORE" "$GITHUB_SHA" -- backend deploy || echo "backend=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v6
+        if: steps.changed.outputs.backend
         with: { distribution: temurin, java-version: 21, cache: maven }
       - run: ./mvnw -B -ntp -q package -DskipTests
+        if: steps.changed.outputs.backend
         working-directory: backend
       - name: Send it to the server
+        if: steps.changed.outputs.backend
         env:
           KEY: ${{ secrets.DEPLOY_KEY }}
           HOST: ${{ secrets.DEPLOY_HOST }}

@@ -13,7 +13,7 @@ void main() {
       MockClient((request) async {
         asked.add(request.url.path);
         final broken = request.url.path == '/genres/rock';
-        return Response('${asked.length}', broken ? 502 : 200);
+        return Response('${asked.length}', broken ? 404 : 200);
       }),
     );
     Future<String> get(String path) async =>
@@ -51,6 +51,15 @@ void main() {
       throwsA(isA<ClientException>()),
     );
     expect(asked, 1);
+  });
+
+  test('waits while the backend is updated', () async {
+    var asked = 0;
+    final connection = Connection(
+      MockClient((_) async => Response('', ++asked < 4 ? 503 : 200)),
+    );
+    final answer = await connection.get(Uri.parse('$apiUrl/artists/1'));
+    expect((answer.statusCode, asked), (200, 4));
   });
 
   test('races connections, and says when none gets through', () async {
