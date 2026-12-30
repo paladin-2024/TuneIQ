@@ -193,7 +193,7 @@ class Taste {
         return sum;
     }
 
-    private static double dot(float[] a, float[] b) {
+    static double dot(float[] a, float[] b) {
         double sum = 0;
         for (int i = 0; i < b.length; i++) {
             sum += a[i] * b[i];
