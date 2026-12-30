@@ -1,0 +1,17 @@
+# On the server: /opt/tuneiq/docker-compose.yml, installed by hand.
+name: tuneiq
+services:
+  backend:
+    image: tuneiq-backend:${TAG:-local}
+    restart: unless-stopped
+    ports: ["${ADDRESS:-127.0.0.1}:8884:8000"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid,nodev"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 1.5
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
