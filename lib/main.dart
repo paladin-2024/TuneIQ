@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart';
 
 import 'api.dart' as api;
+import 'connection.dart';
 import 'constants.dart';
 import 'home_widgets.dart';
 import 'library.dart';
@@ -13,7 +15,12 @@ import 'views/shell.dart';
 import 'views/splash_page.dart';
 import 'views/taste_page.dart';
 
-Future<void> main() async {
+void main() {
+  final connection = Connection(Client());
+  runWithClient(_start, () => connection);
+}
+
+Future<void> _start() async {
   WidgetsFlutterBinding.ensureInitialized();
   await library.load();
   await MediaControls.start();
