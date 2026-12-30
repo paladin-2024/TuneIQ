@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
@@ -17,6 +18,11 @@ void main() {
     final audio = FakeAudio();
     player = Player(() => audio);
     final controls = MediaControls();
+    var asked = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('tuneiq/notifications'),
+      (_) async => asked++,
+    );
     List<MediaAction> shown() => [
       for (final c in controls.playbackState.value.controls) c.action,
     ];
@@ -41,6 +47,7 @@ void main() {
     );
     await tester.pump();
     expect(controls.mediaItem.value!.title, 'S2');
+    expect(asked, 1);
     expect(shown(), [MediaAction.skipToPrevious, MediaAction.pause]);
 
     await player.play([
