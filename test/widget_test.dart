@@ -775,6 +775,19 @@ void main() {
     });
   });
 
+  testWidgets('plays a prepared clip from the phone', (tester) async {
+    player = Player(() => audio, (id, link) async => '/clips/$id');
+    await runWithClient(() async {
+      player.prepare(songs.first);
+      await tester.pump();
+      await player.play([songs.first]);
+      expect(audio.urls, ['/clips/${songs.first.id}']);
+      // Used once: the file may be gone the next time.
+      await player.play([songs.first]);
+      expect(audio.urls.last, startsWith('https://'));
+    }, backend);
+  });
+
   testWidgets('says so when a preview fails, and play tries again', (
     tester,
   ) async {
