@@ -1,4 +1,4 @@
-package com.tuneiq;
+package com.tuneiq.mix;
 
 import java.io.BufferedReader;
 import java.io.IOException;

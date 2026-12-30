@@ -1,4 +1,4 @@
-package com.tuneiq;
+package com.tuneiq.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

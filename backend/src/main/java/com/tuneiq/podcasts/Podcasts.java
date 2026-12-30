@@ -1,5 +1,7 @@
-package com.tuneiq;
+package com.tuneiq.podcasts;
 
+import com.tuneiq.common.AnswerCache;
+import com.tuneiq.music.Catalogue;
 import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
@@ -14,16 +16,16 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Podcasts from Apple's public directory (no key, about 20 requests a minute). The app plays them from the publisher. */
 @Service
-class Podcasts {
-    record Podcast(long id, String title, String author, String cover) {
+public class Podcasts {
+    public record Podcast(long id, String title, String author, String cover) {
     }
 
     /** @param date such as 2026-12-29T10:45:00Z, @param seconds 0 when unknown, @param audio the whole episode */
-    record Episode(long id, String title, long podcastId, String podcast, String cover, String date, long seconds,
+    public record Episode(long id, String title, long podcastId, String podcast, String cover, String date, long seconds,
             String about, String audio) {
     }
 
-    record Show(Podcast podcast, List<Episode> episodes) {
+    public record Show(Podcast podcast, List<Episode> episodes) {
     }
 
     /** Apple's chart when a country has none, or none that answers. */
@@ -42,13 +44,13 @@ class Podcasts {
         http = builder.baseUrl("https://itunes.apple.com").build();
     }
 
-    List<Podcast> search(String query) {
+    public List<Podcast> search(String query) {
         return stream(get("/search?media=podcast&limit=30&term={query}", query).path("results"))
                 .map(Podcasts::toPodcast).toList();
     }
 
     /** @param genre Apple's number for a topic, or empty for all, @param country two small letters */
-    List<Podcast> top(String genre, String country) {
+    public List<Podcast> top(String genre, String country) {
         try {
             var chart = chart(genre, country);
             if (!chart.isEmpty() || country.equals(FALLBACK_COUNTRY)) {
@@ -73,7 +75,7 @@ class Podcasts {
     }
 
     /** shortcut: the newest 100 episodes, page through the publisher's feed when people ask for older ones. */
-    Show show(long id) {
+    public Show show(long id) {
         var results = stream(get("/lookup?media=podcast&entity=podcastEpisode&limit=100&id={id}", id).path("results"))
                 .toList();
         var podcast = results.stream().filter(result -> result.path("kind").asString().equals("podcast")).findFirst()

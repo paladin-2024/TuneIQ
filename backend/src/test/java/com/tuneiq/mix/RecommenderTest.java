@@ -1,7 +1,8 @@
-package com.tuneiq;
+package com.tuneiq.mix;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
@@ -44,5 +45,10 @@ class RecommenderTest {
     @Test
     void hasNothingForAnArtistOutsideTheDataset() {
         assertThat(new Recommender(List.of(FAR, SEED)).recommend(by("Alph"), 10)).isEmpty();
+    }
+
+    @Test
+    void loadsTheWholeDataset() throws IOException {
+        assertThat(new Recommender().recommend(by("The Beatles"), 10)).hasSize(10);
     }
 }

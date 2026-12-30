@@ -1,4 +1,4 @@
-package com.tuneiq;
+package com.tuneiq.api;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
