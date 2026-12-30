@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.tuneiq.Suggester.Vote;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClientException;
@@ -46,7 +47,7 @@ class SuggesterTest {
         when(catalogue.songs(old)).thenReturn(List.of(new Song(31, "Old", "Rock One", 1, "", true)));
         when(catalogue.releases(2)).thenThrow(new RestClientException("down"));
 
-        var lists = suggester.playlists(List.of(new Vote(1, 1, "Rock One", 1), new Vote(3, 3, "Jazz", -1)), 0);
+        var lists = suggester.playlists(List.of(new Vote(1, 1, "Rock One", 1), new Vote(3, 3, "Jazz", -1)), 0, Set.of());
         assertThat(lists.newForYou()).extracting(pick -> pick.song().id()).containsExactly(30L);
         assertThat(lists.throwbacks()).extracting(pick -> pick.song().id()).containsExactly(31L);
         var all = java.util.stream.Stream.of(lists.yourSound(), lists.newForYou(), lists.discover(), lists.hiddenGems(),
@@ -64,8 +65,32 @@ class SuggesterTest {
         when(catalogue.radio(1)).thenReturn(List.of(song(2, "Rock Two"), song(11, "Rock One"), song(12, "Rock One")));
         when(catalogue.radio(3)).thenReturn(List.of(song(13, "Jazz"), song(14, "Jazz")));
         var votes = List.of(new Vote(1, 1, "Rock One", 1), new Vote(5, 2, "Rock Two", 1), new Vote(3, 3, "Jazz", 1));
-        assertThat(suggester.playlists(votes, 0).yourSound().subList(0, 3)).extracting(pick -> pick.song().artist())
+        assertThat(suggester.playlists(votes, 0, Set.of()).yourSound().subList(0, 3)).extracting(pick -> pick.song().artist())
                 .containsExactlyInAnyOrder("Rock One", "Rock Two", "Jazz");
+    }
+
+    @Test
+    void recentSongsComeLast() {
+        when(catalogue.radio(1)).thenReturn(List.of(song(11, "Rock One"), song(12, "Rock One")));
+        var votes = List.of(new Vote(1, 1, "Rock One", 1));
+        assertThat(suggester.playlists(votes, 0, Set.of(11L)).yourSound()).extracting(pick -> pick.song().id())
+                .containsExactly(12L, 11L);
+    }
+
+    @Test
+    void aDailyMixForEachSideWithoutRecentOrRefusedSongs() {
+        when(catalogue.radio(1)).thenReturn(List.of(new Song(11, "New", "Rock One", 1, "", true),
+                new Song(12, "Recent", "Rock One", 1, "", true)));
+        when(catalogue.radio(3)).thenReturn(List.of(new Song(13, "Blue", "Jazz", 3, "", true)));
+        var votes = List.of(new Vote(1, 1, "Rock One", 1), new Vote(3, 3, "Jazz", 1), new Vote(2, 2, "Rock Two", -0.3));
+        when(catalogue.searchArtists("The Rock Two")).thenReturn(List.of(new Artist(2, "Rock Two", "")));
+        when(catalogue.topSongs(2)).thenReturn(List.of(new Song(14, "Refused", "Rock Two", 2, "", true)));
+
+        var mixes = suggester.daily(votes, Set.of(12L));
+        assertThat(mixes).extracting(Suggester.Daily::artists)
+                .containsExactlyInAnyOrder(List.of("Rock One"), List.of("Jazz"));
+        assertThat(mixes).flatExtracting(Suggester.Daily::songs).extracting(pick -> pick.song().id())
+                .containsExactlyInAnyOrder(11L, 13L);
     }
 
     @Test

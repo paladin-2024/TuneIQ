@@ -34,7 +34,8 @@ GET /artists/{id}       {"artist": Artist, "songs": [Song], "similar": [Artist]}
 GET /mix?artists=1,2&songs=3    {"songs": [Song]}      400 unless 1 to 5 in total
 GET /songs/{id}/preview {"url": string}
 POST /taste/next {genres,votes}         {"song": Song|null}
-POST /playlists {votes,adventure}       {"your_sound","new_for_you","discover","hidden_gems","throwbacks": [Pick]}      400 without a loved vote
+POST /playlists {votes,adventure,recent}       {"your_sound","new_for_you","discover","hidden_gems","throwbacks": [Pick]}      400 without a loved vote
+POST /daily {votes,recent}               {"mixes": [{"artists": [name], "songs": [Pick]}]}      400 without a loved vote
 POST /map {votes}                       {"stars": [Star], "you": Star|null}
 POST /blend {mine:{votes},theirs:{votes}}      {"songs": [Pick]}
 GET /podcasts/top/{topic}?country=rw   {"podcasts": [Podcast]}      404 if unknown; topics are the keys of TOPICS in MusicController
@@ -42,6 +43,7 @@ GET /podcasts/search?query=     same      400 if blank
 GET /podcasts/{id}      {"podcast": Podcast, "episodes": [Episode]}
 Podcast: id, title, author, cover      Episode: id, title, podcast_id, podcast, cover, date, seconds, about, audio
 Vote: song_id, artist_id, artist, value (1 love, -1 no, -0.3 skipped early)      at most 500
+recent: song ids suggested on the last days, at most 1000; /daily leaves them out, /playlists keeps them for last
 Pick: song, match (0 to 100), because (artist names)      Star: artist, x, y, known, match
 Artist: id, name, photo      Song: id, title, artist, artist_id, cover, playable
 ```
@@ -53,13 +55,13 @@ Any of them answers 502 when Deezer or Apple cannot be reached. JSON is snake_ca
 - `Podcasts` is the only class that calls Apple (no key, about 20 requests a minute, cached for an hour). Apple labels its JSON as JavaScript, so it is parsed by hand.
 - `Mixer` takes turns between Deezer's artist radio and the `Recommender`'s picks, at most two songs per artist besides the chosen songs, which come first. For a song, the recommender compares that song; if the dataset does not have it, its artist.
 - `Taste` holds the artist vectors from `taste.bin.gz` and turns votes into a `Profile`: a Bayesian linear regression that gives a liking and a doubt for any vector. `match` turns a liking into a chance with numbers fitted in `model/train.py`, so change the file format in both places.
-- `Suggester` asks about the clip with the most doubt, makes the playlists, the map and the blend. The dial adds doubt to the score. Lists take turns between the loved artists (`share`), otherwise the most judged genre fills them all. Artists outside the model get the average vector of Deezer's similar artists.
+- `Suggester` asks about the clip with the most doubt, makes the playlists, the daily mixes (one for each side of the taste, by k-means over the loved artists), the map and the blend. The dial adds doubt to the score. Lists take turns between the loved artists (`share`), otherwise the most judged genre fills them all. Artists outside the model get the average vector of Deezer's similar artists.
 - `Recommender` keeps the CSV in memory and scores songs against one profile of all the seeds: a full similarity matrix needs about 6.4 GB. The score adds four equal parts: lyrics (TF-IDF cosine), sound (the six audio columns), genre and release years. Artist and song names are left out on purpose, because they matched "Cash In" to Johnny Cash. It returns nothing for seeds outside the dataset, whose songs end in 2019.
 - Genres are Deezer playlists because Deezer's artists-by-genre endpoint ignores the genre.
 
 **Model** (`model/`, numpy only): `collect.py` reads ListenBrainz listening histories into the git-ignored `data/` (never store usernames there), `train.py` makes the vectors, tests them on unseen listeners and draws the map. Deezer data is not used for training.
 
-**App**: `library` (votes, picks, saved songs, mixes, the last playlists and the daily bets, in shared preferences) and `player` (just_audio, one preview at a time) are global `ChangeNotifier`s; widgets listen with `ListenableBuilder`, and tests replace them and `spotify`. `MyApp` shows `SplashPage` on every start (it takes over from the system splash, so its logo must match `logo_splash.xml` in size), `OnboardingPage` once, `TastePage` until something is loved, then `Shell`: five tabs, each with its own `Navigator`, above the mini player. Pages load through `Loader`, which reloads when its key changes and needs a `Skeleton` with the shape of the loaded page. `CollectionPage.mix` makes a mix and keeps it under "Your mixes"; what it was made from counts as a weaker love in `library.taste` until the mix is deleted, but never becomes a vote. A blend code (`lib/blend_code.dart`) holds a few judged artists and comes from a stranger, so it is read strictly. just_audio has no Linux or Windows support, so sound needs Android, iOS, macOS or web.
+**App**: `library` (votes, picks, saved songs, mixes, the last playlists and the daily bets, in shared preferences) and `player` (just_audio, one preview at a time) are global `ChangeNotifier`s; widgets listen with `ListenableBuilder`, and tests replace them and `spotify`. `MyApp` shows `SplashPage` on every start (it takes over from the system splash, so its logo must match `logo_splash.xml` in size), `OnboardingPage` once, `TastePage` until something is loved, then `Shell`: five tabs, each with its own `Navigator`, above the mini player. Pages load through `Loader`, which reloads when its key changes and needs a `Skeleton` with the shape of the loaded page. `CollectionPage.mix` makes a mix and keeps it under "Your mixes"; what it was made from counts as a weaker love in `library.taste` until the mix is deleted, but never becomes a vote. On the first visit of a day Home renews the playlists and then the daily mixes (`_CrateState._renew`); a daily mix goes the next day unless the user keeps it. A blend code (`lib/blend_code.dart`) holds a few judged artists and comes from a stranger, so it is read strictly. just_audio has no Linux or Windows support, so sound needs Android, iOS, macOS or web.
 
 An `Episode` is a `Song`, so the player and mini player take both; it plays its own `audio` link, goes on from `library.placeIn`, and must never become a vote.
 

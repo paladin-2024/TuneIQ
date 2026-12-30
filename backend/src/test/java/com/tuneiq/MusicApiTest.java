@@ -68,6 +68,11 @@ class MusicApiTest {
                 .andExpect(jsonPath("$.your_sound[0].because[0]").value("Coldplay"));
         mvc.perform(post("/playlists").contentType(MediaType.APPLICATION_JSON).content(vote.formatted(-1)))
                 .andExpect(status().isBadRequest());
+        mvc.perform(post("/daily").contentType(MediaType.APPLICATION_JSON).content(vote.formatted(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mixes[0].artists[0]").value("Coldplay"))
+                .andExpect(jsonPath("$.mixes[0].songs[0].song.title").value("Clocks"));
+        mvc.perform(post("/daily").contentType(MediaType.APPLICATION_JSON).content(vote.formatted(-1)))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

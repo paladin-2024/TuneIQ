@@ -29,15 +29,38 @@ Future<Song?> nextQuestion(List<String> genres, List<Vote> votes) async {
 }
 
 /// [adventure] goes from 0, familiar, to 1, surprising.
-Future<Playlists> playlists(List<Vote> votes, double adventure) async {
+///
+/// Songs in [recent] only come when nothing else is left.
+Future<Playlists> playlists(
+  List<Vote> votes,
+  double adventure,
+  List<int> recent,
+) async {
   final data = await _send('/playlists', {
     'votes': votes,
     'adventure': adventure,
+    'recent': recent,
   });
   return {
     for (final MapEntry(:key, :value) in data.entries)
       key: [for (final pick in value) _picked(pick)],
   };
+}
+
+/// A mix for each side of the user's taste, without the songs in [recent].
+Future<List<Mix>> dailyMixes(List<Vote> votes, List<int> recent) async {
+  final data = await _send('/daily', {'votes': votes, 'recent': recent});
+  return [
+    for (final mix in data['mixes'])
+      (
+        title: switch (mix['artists'] as List) {
+          [final only] => 'Around $only',
+          final artists => '${artists[0]} and ${artists[1]}',
+        },
+        songs: [for (final pick in mix['songs']) _picked(pick)],
+        seeds: <Vote>[],
+      ),
+  ];
 }
 
 Future<Sky> map(List<Vote> votes) async {

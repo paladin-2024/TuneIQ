@@ -25,8 +25,12 @@ class CollectionPage extends StatefulWidget {
   /// Whether it is one of the user's mixes, which can be deleted.
   final bool _mix;
 
+  /// One of today's mixes, which goes tomorrow unless the user keeps it.
+  final Mix? _daily;
+
   const CollectionPage({super.key, required this.title, required this.load})
-    : _mix = false;
+    : _mix = false,
+      _daily = null;
 
   /// Makes a mix from artists and songs, and keeps it.
   CollectionPage.mix(
@@ -35,6 +39,7 @@ class CollectionPage extends StatefulWidget {
     List<Artist> artists = const [],
     List<Song> songs = const [],
   }) : _mix = true,
+       _daily = null,
        load = (() async {
          final made = await api.mix(
            artists: artists.map((a) => a.id),
@@ -57,6 +62,13 @@ class CollectionPage extends StatefulWidget {
   CollectionPage.kept(Mix mix, {super.key})
     : title = mix.title,
       _mix = true,
+      _daily = null,
+      load = (() async => (artists: <Artist>[], songs: mix.songs));
+
+  CollectionPage.daily(Mix mix, {super.key})
+    : title = mix.title,
+      _mix = true,
+      _daily = mix,
       load = (() async => (artists: <Artist>[], songs: mix.songs));
 
   @override
@@ -77,6 +89,13 @@ class _CollectionPageState extends State<CollectionPage> {
     final before = _title;
     setState(() => _title = library.freeTitle(name));
     library.renameMix(before, _title);
+  }
+
+  void _keep(Mix mix) {
+    library.keepMix(mix);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Kept in Your mixes')));
   }
 
   void _delete(Mix mix) {
@@ -112,26 +131,39 @@ class _CollectionPageState extends State<CollectionPage> {
               final mix = library.mixes
                   .where((m) => m.title == _title)
                   .firstOrNull;
-              return mix == null
-                  ? const SizedBox()
-                  : Padding(
-                      padding: const EdgeInsets.only(right: 12),
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          RoundButton(
-                            label: 'Rename this mix',
-                            icon: HugeIcons.strokeRoundedPencilEdit02,
-                            onPressed: _rename,
+              if (mix == null) {
+                final daily = widget._daily;
+                return daily == null
+                    ? const SizedBox()
+                    : Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: FilledButton(
+                          onPressed: () => _keep(daily),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(64, 48),
                           ),
-                          RoundButton(
-                            label: 'Delete this mix',
-                            icon: HugeIcons.strokeRoundedDelete02,
-                            onPressed: () => _delete(mix),
-                          ),
-                        ],
-                      ),
-                    );
+                          child: const Text('Keep'),
+                        ),
+                      );
+              }
+              return Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    RoundButton(
+                      label: 'Rename this mix',
+                      icon: HugeIcons.strokeRoundedPencilEdit02,
+                      onPressed: _rename,
+                    ),
+                    RoundButton(
+                      label: 'Delete this mix',
+                      icon: HugeIcons.strokeRoundedDelete02,
+                      onPressed: () => _delete(mix),
+                    ),
+                  ],
+                ),
+              );
             },
           ),
       ],

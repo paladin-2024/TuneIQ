@@ -1,8 +1,10 @@
 package com.tuneiq;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 class MusicController {
     private static final int MAX_MIX_SEEDS = 5;
     private static final int MAX_VOTES = 500;
+    private static final int MAX_RECENT = 1000;
 
     /** Deezer's chart, and playlists its editors keep up to date. Its own artists-by-genre list ignores the genre. */
     private static final Map<String, String> GENRES = Map.ofEntries(
@@ -65,8 +68,14 @@ class MusicController {
     record Preview(String url) {
     }
 
-    /** @param adventure 0 for familiar, also when left out, to 1 for surprising */
-    record Answers(List<String> genres, List<Suggester.Vote> votes, Double adventure) {
+    /**
+     * @param adventure 0 for familiar, also when left out, to 1 for surprising
+     * @param recent the songs suggested in the last days; may be left out
+     */
+    record Answers(List<String> genres, List<Suggester.Vote> votes, Double adventure, List<Long> recent) {
+    }
+
+    record DailyMixes(List<Suggester.Daily> mixes) {
     }
 
     /** @param song null when there is nothing left to ask */
@@ -117,11 +126,29 @@ class MusicController {
 
     @PostMapping("/playlists")
     Suggester.Playlists playlists(@RequestBody Answers answers) {
+        return suggester.playlists(lovingVotes(answers), answers.adventure() == null ? 0 : answers.adventure(),
+                recent(answers));
+    }
+
+    @PostMapping("/daily")
+    DailyMixes daily(@RequestBody Answers answers) {
+        return new DailyMixes(suggester.daily(lovingVotes(answers), recent(answers)));
+    }
+
+    private static List<Suggester.Vote> lovingVotes(Answers answers) {
         var votes = votes(answers);
         if (votes.stream().noneMatch(vote -> vote.value() > 0)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give at least one loved song");
         }
-        return suggester.playlists(votes, answers.adventure() == null ? 0 : answers.adventure());
+        return votes;
+    }
+
+    private static Set<Long> recent(Answers answers) {
+        var recent = answers.recent() == null ? List.<Long>of() : answers.recent();
+        if (recent.size() > MAX_RECENT) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give up to " + MAX_RECENT + " recent songs");
+        }
+        return new HashSet<>(recent);
     }
 
     /** The artists as stars, for the taste map. */

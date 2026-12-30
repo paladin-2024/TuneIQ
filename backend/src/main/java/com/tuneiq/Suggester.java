@@ -2,6 +2,7 @@ package com.tuneiq;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -43,6 +44,7 @@ class Suggester {
     private static final int PLAYLIST_SIZE = 20;
     private static final int SONGS_PER_ARTIST = 2;
     private static final int NEAR_ARTISTS = 12;
+    private static final int DAILY_MIXES = 3;
 
     private final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
     private final Catalogue catalogue;
@@ -119,7 +121,7 @@ class Suggester {
         var songs = Stream.concat(songs(near, this::ownSongs).stream(), radio.stream())
                 .filter(song -> judged.getOrDefault(Names.plain(song.artist()), 0.0) >= 0).toList();
         var vectors = vectors(songs);
-        return choose(songs, me, score, 0, vectors, new HashSet<>()).stream().map(pick -> {
+        return choose(songs, me, score, 0, vectors, new HashSet<>(), Set.of(), me::main).stream().map(pick -> {
             var vector = vectors.get(pick.song().artistId());
             var because = Stream.concat(me.reasons(vector).stream().limit(1).map(me::name),
                     them.reasons(vector).stream().limit(1).map(them::name)).distinct().toList();
@@ -132,8 +134,12 @@ class Suggester {
                 .map(vote -> new Artist(vote.artistId(), vote.artist(), "")).distinct();
     }
 
-    /** Five playlists, closest match first, that share no song. A list is shorter, or empty, when little fits it. */
-    Playlists playlists(List<Vote> votes, double adventure) {
+    /**
+     * Five playlists, closest match first, that share no song. A list is shorter, or empty, when little fits it.
+     *
+     * @param recent songs from the last days, which only come when nothing else is left
+     */
+    Playlists playlists(List<Vote> votes, double adventure, Set<Long> recent) {
         var profile = profile(votes);
         ToDoubleFunction<float[]> score = v -> profile.liking(v) + Math.clamp(adventure, 0, 1) * 0.6 * profile.doubt(v);
         var judged = votes.stream().map(vote -> Names.plain(vote.artist())).collect(Collectors.toSet());
@@ -160,7 +166,8 @@ class Suggester {
         var used = votes.stream().map(Vote::songId).collect(Collectors.toCollection(HashSet::new));
         var vectors = vectors(Stream.of(radio, fresh, old, gems, discover).flatMap(List::stream).toList());
         int least = (int) (60 - 40 * Math.clamp(adventure, 0, 1));
-        Function<List<Song>, List<Pick>> choose = songs -> choose(songs, profile, score, least, vectors, used);
+        Function<List<Song>, List<Pick>> choose = songs -> choose(songs, profile, score, least, vectors, used, recent,
+                profile::main);
         var throwbacks = choose.apply(old);
         var newest = choose.apply(fresh);
         var hidden = choose.apply(gems);
@@ -179,6 +186,62 @@ class Suggester {
                 .filter(group -> i < group.size()).map(group -> group.get(i)));
     }
 
+    /** @param artists the loved ones it is made around */
+    record Daily(List<String> artists, List<Pick> songs) {
+    }
+
+    private record Placed(Artist artist, float[] vector) {
+    }
+
+    /**
+     * A mix for each side of what someone loves, around other loved artists every time.
+     *
+     * @param recent songs from the last days, which are left out
+     */
+    List<Daily> daily(List<Vote> votes, Set<Long> recent) {
+        var profile = profile(votes);
+        var loved = loved(votes).toList();
+        var names = loved.stream().map(artist -> Names.plain(artist.name())).collect(Collectors.toSet());
+        var refused = votes.stream().filter(vote -> vote.value() < 0).map(vote -> Names.plain(vote.artist()))
+                .filter(name -> !names.contains(name)).collect(Collectors.toSet());
+        var used = votes.stream().map(Vote::songId).collect(Collectors.toCollection(HashSet::new));
+        used.addAll(recent);
+        var placed = new ArrayList<>(parallel(loved, artist -> vector(artist.id(), artist.name())
+                .map(vector -> new Placed(artist, vector)).stream().toList()));
+        Collections.shuffle(placed);
+        return sides(placed).stream().map(side -> {
+            var leads = side.stream().limit(3).toList();
+            var middle = Taste.middle(leads.stream().map(Placed::vector).toList()).orElseThrow();
+            ToDoubleFunction<float[]> score = v -> Taste.dot(middle, v) + 0.5 * profile.liking(v);
+            var near = new ArrayList<>(taste.best(artist -> refused.contains(Names.plain(artist.name()))
+                    ? Double.NEGATIVE_INFINITY : score.applyAsDouble(artist.vector()), NEAR_ARTISTS));
+            Collections.shuffle(near);
+            var radio = songs(leads.stream().map(Placed::artist).toList(), artist -> catalogue.radio(artist.id()));
+            var others = songs(lookUp(near.stream().limit(NEAR_ARTISTS / 2).toList()), this::ownSongs);
+            var songs = Stream.concat(radio.stream(), others.stream())
+                    .filter(song -> !refused.contains(Names.plain(song.artist()))).toList();
+            return new Daily(leads.stream().map(lead -> lead.artist().name()).toList(),
+                    choose(songs, profile, score, 50, vectors(songs), used, Set.of(), vector -> 0));
+        }).filter(mix -> !mix.songs().isEmpty()).toList();
+    }
+
+    /** Splits loved artists into sides, such as rap and Afrobeats: k-means by angle, from artists far apart. */
+    private static List<List<Placed>> sides(List<Placed> loved) {
+        var middles = new ArrayList<float[]>();
+        while (middles.size() < Math.min(DAILY_MIXES, loved.size())) {
+            middles.add(Collections.min(loved, Comparator.comparingDouble(artist -> middles.stream()
+                    .mapToDouble(middle -> Taste.dot(middle, artist.vector)).max().orElse(0))).vector);
+        }
+        var sides = Map.<Integer, List<Placed>>of();
+        for (int round = 0; round < 5; round++) {
+            sides = loved.stream().collect(Collectors.groupingBy(artist -> IntStream.range(0, middles.size()).boxed()
+                    .max(Comparator.comparingDouble(i -> Taste.dot(middles.get(i), artist.vector))).orElseThrow()));
+            sides.forEach((i, side) -> middles.set(i,
+                    Taste.middle(side.stream().map(Placed::vector).toList()).orElseThrow()));
+        }
+        return List.copyOf(sides.values());
+    }
+
     private Map<Long, float[]> vectors(List<Song> songs) {
         var artists = songs.stream().collect(Collectors.toMap(Song::artistId, Song::artist, (a, b) -> a));
         return parallel(List.copyOf(artists.entrySet()), artist -> vector(artist.getKey(), artist.getValue())
@@ -187,7 +250,8 @@ class Suggester {
     }
 
     private List<Pick> choose(List<Song> songs, Taste.Profile profile,
-            ToDoubleFunction<float[]> score, int least, Map<Long, float[]> vectors, Set<Long> used) {
+            ToDoubleFunction<float[]> score, int least, Map<Long, float[]> vectors, Set<Long> used, Set<Long> recent,
+            Function<float[], Integer> reason) {
         record Scored(Song song, float[] vector) {
         }
         var perArtist = new HashMap<Long, Integer>();
@@ -195,8 +259,9 @@ class Suggester {
         var best = songs.stream().filter(song -> song.playable() && vectors.containsKey(song.artistId()))
                 .map(song -> new Scored(song, vectors.get(song.artistId())))
                 .filter(scored -> taste.match(profile.liking(scored.vector)) >= least)
-                .sorted(Comparator.comparingDouble(scored -> -score.applyAsDouble(scored.vector))).toList();
-        return share(best, scored -> profile.main(scored.vector))
+                .sorted(Comparator.comparing((Scored scored) -> recent.contains(scored.song.id()))
+                        .thenComparingDouble(scored -> -score.applyAsDouble(scored.vector))).toList();
+        return share(best, scored -> reason.apply(scored.vector))
                 .filter(scored -> perArtist.getOrDefault(scored.song.artistId(), 0) < SONGS_PER_ARTIST
                         && !used.contains(scored.song.id())
                         && titles.add(Names.plain(scored.song.title()) + "/" + scored.song.artistId()))
