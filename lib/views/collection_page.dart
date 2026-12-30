@@ -32,13 +32,24 @@ class CollectionPage extends StatefulWidget {
   CollectionPage.mix(
     this.title, {
     super.key,
-    Iterable<int> artists = const [],
-    Iterable<int> songs = const [],
+    List<Artist> artists = const [],
+    List<Song> songs = const [],
   }) : _mix = true,
        load = (() async {
-         final made = await api.mix(artists: artists, songs: songs);
+         final made = await api.mix(
+           artists: artists.map((a) => a.id),
+           songs: songs.map((s) => s.id),
+         );
          if (made.songs.isNotEmpty) {
-           library.keepMix((title: title, songs: made.songs));
+           library.keepMix((
+             title: title,
+             songs: made.songs,
+             seeds: [
+               for (final a in artists)
+                 Vote(artistId: a.id, artist: a.name, value: Vote.mixed),
+               for (final s in songs) Vote.song(s, Vote.mixed),
+             ],
+           ));
          }
          return made;
        });

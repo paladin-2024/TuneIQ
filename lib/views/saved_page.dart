@@ -55,9 +55,7 @@ class SavedPage extends StatelessWidget {
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () {
-                              final seeds = songs
-                                  .take(maxPicks)
-                                  .map((s) => s.id);
+                              final seeds = songs.take(maxPicks).toList();
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(

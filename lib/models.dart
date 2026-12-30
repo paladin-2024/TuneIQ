@@ -129,6 +129,9 @@ class Episode extends Song {
 class Vote {
   static const love = 1.0, no = -1.0, skip = -0.3;
 
+  /// Put in a mix: less than loving a song by ear.
+  static const mixed = 0.7;
+
   final int songId;
   final int artistId;
   final String artist;
@@ -196,4 +199,7 @@ typedef Playlists = Map<String, List<Song>>;
 typedef Listing = ({List<Artist> artists, List<Song> songs});
 
 /// A playlist the user made and the app keeps.
-typedef Mix = ({String title, List<Song> songs});
+///
+/// [seeds] are what it was made from, which also says something about the
+/// user's taste.
+typedef Mix = ({String title, List<Song> songs, List<Vote> seeds});

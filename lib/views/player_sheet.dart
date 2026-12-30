@@ -191,7 +191,7 @@ class PlayerSheet extends StatelessWidget {
                                   context,
                                   CollectionPage.mix(
                                     'Like ${song.title}',
-                                    songs: [song.id],
+                                    songs: [song],
                                   ),
                                 ),
                                 child: const Text('More like this'),
