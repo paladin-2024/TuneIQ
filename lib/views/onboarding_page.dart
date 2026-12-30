@@ -28,7 +28,7 @@ class OnboardingPage extends StatefulWidget {
           Artwork.address(song.cover, _SongCard.cover),
       })
         if (url.isNotEmpty)
-          precacheImage(NetworkImage(url), context, onError: (_, _) {}),
+          precacheImage(pictureAt(url), context, onError: (_, _) {}),
     ]);
   }
 

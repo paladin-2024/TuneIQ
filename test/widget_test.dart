@@ -12,6 +12,7 @@ import 'package:music_recommendation_system_frontend/player.dart';
 import 'package:music_recommendation_system_frontend/spotify.dart';
 import 'package:music_recommendation_system_frontend/views/map_page.dart';
 import 'package:music_recommendation_system_frontend/widgets/episode_tile.dart';
+import 'package:music_recommendation_system_frontend/widgets/artwork.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_audio.dart';
@@ -151,6 +152,7 @@ void main() {
     audio = FakeAudio();
     player = Player(() => audio);
     spotify = Spotify(clientId: '');
+    pictureAt = NetworkImage.new;
   });
 
   Future<void> run(
@@ -536,6 +538,7 @@ void main() {
   testWidgets(
     'plays the mix, skips songs without a preview, goes on by itself',
     (tester) async {
+      final log = <Request>[];
       library.pick([tems]);
       await run(tester, () async {
         await tester.tap(find.byTooltip('Play all'));
@@ -549,7 +552,12 @@ void main() {
         audio.finish();
         await settle(tester);
         expect(player.playing, isFalse);
-      });
+        // The next song's link was ready, not asked twice.
+        expect(
+          log.where((r) => r.url.path == '/songs/12/preview'),
+          hasLength(1),
+        );
+      }, client: backend(log: log));
     },
   );
 
