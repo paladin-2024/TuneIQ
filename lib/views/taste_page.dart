@@ -43,7 +43,13 @@ class _TastePageState extends State<TastePage> {
   /// Asks for what follows either answer while this clip plays.
   void _prepare(Song song) => _ready = {
     for (final value in [Vote.love, Vote.no])
-      value: _ask([..._answers, Vote.song(song, value)])..ignore(),
+      value: _ask([..._answers, Vote.song(song, value)]).then((next) {
+        if (next != null && mounted) {
+          player.prepare(next);
+          precacheImage(pictureAt(next.cover), context, onError: (_, _) {});
+        }
+        return next;
+      })..ignore(),
   };
 
   Future<void> _next([Future<Song?>? ready]) async {
