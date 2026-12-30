@@ -4,6 +4,8 @@ import 'artwork.dart';
 
 /// Tilted columns of covers that drift past each other.
 class CoverWall extends StatefulWidget {
+  static const count = 15;
+
   final List<String> covers;
 
   const CoverWall(this.covers, {super.key});
@@ -14,7 +16,7 @@ class CoverWall extends StatefulWidget {
 
 class _CoverWallState extends State<CoverWall>
     with SingleTickerProviderStateMixin {
-  static const _columns = 3, _rows = 5, _gap = 12.0;
+  static const _columns = 3, _rows = CoverWall.count ~/ _columns, _gap = 12.0;
 
   late final _drift = AnimationController(
     vsync: this,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
-import '../api.dart' as api;
 import '../library.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -13,7 +12,27 @@ import '../widgets/record_cover.dart';
 /// A welcome, then three pages that show what the app does with music that is
 /// popular right now.
 class OnboardingPage extends StatefulWidget {
-  const OnboardingPage({super.key});
+  /// Empty until it loads, and when it cannot: the pages work without.
+  final Listing popular;
+
+  const OnboardingPage(this.popular, {super.key});
+
+  /// Loads the pictures of [popular] ahead, so they are there when a page
+  /// opens. One that fails stays a plain square.
+  static Future<void> precache(BuildContext context, Listing popular) {
+    final covers = {for (final song in popular.songs) song.cover};
+    return Future.wait([
+      for (final url in {
+        ...covers.take(CoverWall.count),
+        for (final song in _judged(popular.songs))
+          Artwork.address(song.cover, _SongCard.cover),
+      })
+        if (url.isNotEmpty)
+          precacheImage(NetworkImage(url), context, onError: (_, _) {}),
+    ]);
+  }
+
+  static Iterable<Song> _judged(List<Song> songs) => songs.skip(2).take(3);
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
@@ -24,20 +43,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   final _pages = PageController();
   int _page = 0;
-
-  /// Empty until it loads, and when it cannot: the pages work without.
-  Listing _popular = (artists: [], songs: []);
-
-  @override
-  void initState() {
-    super.initState();
-    api
-        .genre('popular')
-        .then((popular) {
-          if (mounted) setState(() => _popular = popular);
-        })
-        .onError<Exception>((_, _) {});
-  }
 
   @override
   void dispose() {
@@ -62,7 +67,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final songs = _popular.songs;
+    final songs = widget.popular.songs;
     final covers = [
       ...{for (final song in songs) song.cover},
     ];
@@ -102,7 +107,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         'count of how often you agreed.',
                     picture: songs.length < 5
                         ? null
-                        : _Judged(songs.sublist(2, 5)),
+                        : _Judged([...OnboardingPage._judged(songs)]),
                   ),
                 ],
               ),
@@ -401,6 +406,8 @@ class _SongCard extends StatelessWidget {
 
   const _SongCard(this.song, this.text, {required this.trailing});
 
+  static const cover = 56.0;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -414,7 +421,7 @@ class _SongCard extends StatelessWidget {
       child: Row(
         spacing: 14,
         children: [
-          Artwork(song.cover, size: 56),
+          Artwork(song.cover, size: cover),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
