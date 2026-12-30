@@ -101,8 +101,8 @@ class _PickPageState extends State<PickPage> {
         context,
         CollectionPage.mix(
           library.freeTitle(name),
-          artists: [for (final a in _artists) a.id],
-          songs: [for (final s in _songs) s.id],
+          artists: _artists,
+          songs: _songs,
         ),
       );
       return;

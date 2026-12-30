@@ -60,6 +60,8 @@ class Library extends ChangeNotifier {
         (
           title: mix['title'],
           songs: [for (final s in mix['songs']) Song.fromJson(s)],
+          // Mixes from before they counted have none.
+          seeds: [for (final v in mix['seeds'] ?? []) Vote.fromJson(v)],
         ),
     ];
     _podcasts = [for (final p in read('podcasts')) Podcast.fromJson(p)];
@@ -76,12 +78,20 @@ class Library extends ChangeNotifier {
   List<Vote> get votes => _votes;
 
   /// Everything the playlists are made from.
-  List<Vote> get taste => [
-    for (final a in _artists)
-      Vote(artistId: a.id, artist: a.name, value: Vote.love),
-    for (final s in _pickedSongs) Vote.song(s, Vote.love),
-    ..._votes,
-  ];
+  ///
+  /// The backend starts from the last few loves. So the newest mix comes last,
+  /// with two of its artists or songs: the rest is for what the user judged.
+  List<Vote> get taste {
+    final mixed = [for (final mix in _mixes) ...mix.seeds];
+    return [
+      ...mixed.skip(2).take(60),
+      for (final a in _artists)
+        Vote(artistId: a.id, artist: a.name, value: Vote.love),
+      for (final s in _pickedSongs) Vote.song(s, Vote.love),
+      ..._votes,
+      ...mixed.take(2),
+    ];
+  }
 
   /// The last playlists, so the app opens with them.
   Playlists? playlists;
@@ -273,7 +283,8 @@ class Library extends ChangeNotifier {
   }
 
   void renameMix(String from, String to) => _setMixes([
-    for (final m in _mixes) m.title == from ? (title: to, songs: m.songs) : m,
+    for (final m in _mixes)
+      m.title == from ? (title: to, songs: m.songs, seeds: m.seeds) : m,
   ]);
 
   void dropMix(String title) =>
@@ -282,7 +293,8 @@ class Library extends ChangeNotifier {
   void _setMixes(List<Mix> mixes) {
     _mixes = mixes;
     _save('mixes', [
-      for (final mix in mixes) {'title': mix.title, 'songs': mix.songs},
+      for (final mix in mixes)
+        {'title': mix.title, 'songs': mix.songs, 'seeds': mix.seeds},
     ]);
   }
 

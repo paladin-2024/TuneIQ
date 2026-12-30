@@ -370,7 +370,7 @@ class _Outdated extends StatelessWidget {
               child: Text(
                 busy
                     ? 'Making your playlists again'
-                    : 'You’ve judged more songs since these were made.',
+                    : 'Your taste has changed since these were made.',
                 style: const TextStyle(fontSize: 15, height: 1.3),
               ),
             ),

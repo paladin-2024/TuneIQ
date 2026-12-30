@@ -70,7 +70,7 @@ class ArtistPage extends StatelessWidget {
                                 MaterialPageRoute(
                                   builder: (_) => CollectionPage.mix(
                                     '${artist.name} mix',
-                                    artists: [artist.id],
+                                    artists: [artist],
                                   ),
                                 ),
                               ),

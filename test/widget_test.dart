@@ -625,8 +625,14 @@ void main() {
       await saved.load();
       expect(saved.mixes.single.title, 'Road trip');
       expect(saved.mixes.single.songs, hasLength(3));
-      // A mix is no judgement.
-      expect(saved.taste, hasLength(1));
+      expect(saved.taste.map((v) => (v.artist, v.songId, v.value)), [
+        ('Tems', 10, Vote.mixed),
+        ('Tems', 0, Vote.love),
+        ('Tems', 0, Vote.mixed),
+        ('Queen', 0, Vote.mixed),
+      ]);
+      expect(library.outdated, isTrue);
+      expect(library.votes, isEmpty);
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
@@ -643,6 +649,7 @@ void main() {
       await tester.tap(find.byTooltip('Delete this mix'));
       await tester.pumpAndSettle();
       expect(find.text('Nothing saved yet'), findsOneWidget);
+      expect(library.outdated, isFalse);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(find.text('Road trip'), findsOneWidget);
@@ -710,7 +717,7 @@ void main() {
         await check();
         player.stop();
         library.pick([tems, queen]);
-        library.keepMix((title: 'Tems and Queen', songs: songs));
+        library.keepMix((title: 'Tems and Queen', songs: songs, seeds: []));
         await settle(tester);
         await tester.tap(find.byTooltip('Save Free Mind'));
         await tester.tap(find.byTooltip('Play all'));
