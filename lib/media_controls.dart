@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/services.dart';
 
 import 'models.dart';
 import 'player.dart';
@@ -13,7 +14,8 @@ class MediaControls extends BaseAudioHandler {
   static Future<void> start() => AudioService.init(
     builder: MediaControls.new,
     config: const AudioServiceConfig(
-      androidNotificationChannelId: 'tuneiq.audio',
+      // Made in `MainActivity.java`.
+      androidNotificationChannelId: 'tuneiq.playing',
       androidNotificationChannelName: 'Now playing',
       androidNotificationIcon: 'drawable/logo_notification',
       // Otherwise Android may end a closed app as soon as it is paused.
@@ -21,11 +23,20 @@ class MediaControls extends BaseAudioHandler {
     ),
   );
 
+  bool _asked = false;
+
   void _update() {
     final song = player.song;
     if (song == null) {
       playbackState.add(PlaybackState());
       return;
+    }
+    if (!_asked) {
+      _asked = true;
+      // Without a yes, Android may hide the controls. Only Android answers.
+      const MethodChannel(
+        'tuneiq/notifications',
+      ).invokeMethod<void>('ask').onError<MissingPluginException>((_, _) {});
     }
     final item = MediaItem(
       id: '${song.id}',
