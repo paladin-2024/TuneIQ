@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -37,20 +39,79 @@ class _TastePageState extends State<TastePage> {
   int get _judged => _answers.where((v) => v.value != 0).length;
   bool get _loved => _answers.any((v) => v.value > 0);
 
+  /// The first clip, ready while the user still looks at the genres.
+  Future<Song?>? _first;
+  Timer? _choosing;
+
+  @override
+  void dispose() {
+    _choosing?.cancel();
+    super.dispose();
+  }
+
+  void _toggle(String genre) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (!_genres.remove(genre)) _genres.add(genre);
+    });
+    _first = null;
+    _choosing?.cancel();
+    if (_genres.isEmpty) return;
+    _choosing = Timer(
+      const Duration(milliseconds: 700),
+      () => _first = _soon([])..ignore(),
+    );
+  }
+
+  void _start() {
+    _choosing?.cancel();
+    _next(_first);
+    _first = null;
+  }
+
   Future<Song?> _ask(List<Vote> answers) =>
       api.nextQuestion([..._genres], answers);
 
-  /// Asks for what follows either answer while this clip plays.
-  void _prepare(Song song) => _ready = {
-    for (final value in [Vote.love, Vote.no])
-      value: _ask([..._answers, Vote.song(song, value)]).then((next) {
-        if (next != null && mounted) {
-          player.prepare(next);
-          precacheImage(pictureAt(next.cover), context, onError: (_, _) {});
-        }
-        return next;
-      })..ignore(),
-  };
+  /// Asks, and gets the clip and its cover too.
+  Future<Song?> _soon(List<Vote> answers) async {
+    final song = await _ask(answers);
+    if (song != null && mounted) {
+      player.prepare(song);
+      precacheImage(pictureAt(song.cover), context, onError: (_, _) {});
+    }
+    return song;
+  }
+
+  bool _isLast(double value) =>
+      _judged + 1 >= TastePage.clips && (_loved || value > 0);
+
+  /// Gets what follows either answer while this clip plays. After the last one
+  /// that is the playlists: the backend makes them faster the second time.
+  void _prepare(Song song) {
+    _ready = {
+      for (final value in [Vote.love, Vote.no])
+        if (!_isLast(value))
+          value: _soon([..._answers, Vote.song(song, value)])..ignore(),
+    };
+    _preparePlaylists(song);
+  }
+
+  /// One after the other: Deezer only takes so many requests at a time.
+  Future<void> _preparePlaylists(Song song) async {
+    for (final value in [Vote.love, Vote.no]) {
+      if (!_isLast(value) || _song != song) return;
+      try {
+        await api.playlists(
+          [...library.taste, ..._answers, Vote.song(song, value)],
+          library.adventure,
+          library.recentSongs,
+        );
+      } on Exception {
+        // Home asks again.
+      }
+      if (!mounted) return;
+    }
+  }
 
   Future<void> _next([Future<Song?>? ready]) async {
     setState(() {
@@ -161,14 +222,7 @@ class _TastePageState extends State<TastePage> {
                           label: genre.label,
                           icon: genre.icon,
                           selected: _genres.contains(genre.id),
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(
-                              () => _genres.remove(genre.id)
-                                  ? null
-                                  : _genres.add(genre.id),
-                            );
-                          },
+                          onTap: () => _toggle(genre.id),
                         ),
                     ],
                   ),
@@ -181,7 +235,7 @@ class _TastePageState extends State<TastePage> {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: _genres.isEmpty ? null : _next,
+                onPressed: _genres.isEmpty ? null : _start,
                 child: Text(
                   _genres.isEmpty ? 'Choose at least one' : 'Play the clips',
                 ),
