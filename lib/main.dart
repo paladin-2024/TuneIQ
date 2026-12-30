@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart';
+import 'package:http/http.dart' show runWithClient;
 
 import 'api.dart' as api;
 import 'connection.dart';
@@ -16,7 +16,7 @@ import 'views/splash_page.dart';
 import 'views/taste_page.dart';
 
 void main() {
-  final connection = Connection(Client());
+  final connection = Connection(racingClient());
   runWithClient(_start, () => connection);
 }
 
