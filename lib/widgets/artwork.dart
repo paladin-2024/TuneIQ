@@ -19,11 +19,11 @@ class Artwork extends StatelessWidget {
   const Artwork(this.url, {super.key, this.size, this.radius = 8});
 
   /// What an [Artwork] of this [size] shows.
-  static String address(String url, double? size) => size != null && size <= 80
-      ? url
-            .replaceFirst('500x500', '250x250')
-            .replaceFirst('600x600', '250x250')
-      : url;
+  static String address(String url, double? size) {
+    if (size == null || size > 130) return url;
+    final side = size <= 80 ? '250x250' : '350x350';
+    return url.replaceFirst('500x500', side).replaceFirst('600x600', side);
+  }
 
   @override
   Widget build(BuildContext context) {

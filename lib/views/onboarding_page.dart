@@ -23,7 +23,7 @@ class OnboardingPage extends StatefulWidget {
     final covers = {for (final song in popular.songs) song.cover};
     return Future.wait([
       for (final url in {
-        ...covers.take(CoverWall.count),
+        for (final url in covers.take(CoverWall.count)) CoverWall.address(url),
         for (final song in _judged(popular.songs))
           Artwork.address(song.cover, _SongCard.cover),
       })

@@ -40,6 +40,14 @@ class FakeAudio extends Fake implements AudioPlayer {
   }
 
   @override
+  Future<Duration?> setFilePath(
+    String filePath, {
+    Duration? initialPosition,
+    bool preload = true,
+    dynamic tag,
+  }) => setUrl(filePath);
+
+  @override
   Future<void> play() async => _set(true, ProcessingState.ready);
 
   @override

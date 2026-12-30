@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
@@ -49,5 +51,23 @@ void main() {
       throwsA(isA<ClientException>()),
     );
     expect(asked, 1);
+  });
+
+  test('races connections, and says when none gets through', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen(
+      (request) => request.response
+        ..write('hi')
+        ..close(),
+    );
+    final client = racingClient();
+    final address = Uri.parse('http://127.0.0.1:${server.port}');
+    expect((await client.get(address)).body, 'hi');
+    client.close();
+    await server.close(force: true);
+    await expectLater(
+      racingClient().get(address),
+      throwsA(isA<ClientException>()),
+    );
   });
 }

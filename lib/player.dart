@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'api.dart';
@@ -7,12 +8,47 @@ import 'models.dart';
 
 var player = Player();
 
+final _clips = CacheManager(
+  Config(
+    'clips',
+    maxNrOfCacheObjects: 20,
+    stalePeriod: const Duration(days: 1),
+  ),
+);
+
+Future<String> _keep(int id, String link) async =>
+    (await _clips.getSingleFile(link, key: '$id')).path;
+
+/// A clip on its way to the phone.
+class _Ready {
+  _Ready(int id, Future<String> Function(int id, String link) download)
+    : link = previewUrl(id) {
+    // Browsers have no files to play from.
+    if (!kIsWeb) {
+      link
+          .then((link) => download(id, link))
+          .then((path) => file = path)
+          .ignore();
+    }
+    link.ignore();
+  }
+
+  final _since = DateTime.now();
+  final Future<String> link;
+  String? file;
+
+  /// Links work for 15 minutes.
+  bool get old =>
+      DateTime.now().difference(_since) > const Duration(minutes: 10);
+}
+
 /// Plays the 30-second previews of a list of songs one after the other, or a
 /// whole podcast episode.
 class Player extends ChangeNotifier {
-  Player([this._create = AudioPlayer.new]);
+  Player([this._create = AudioPlayer.new, this._download = _keep]);
 
   final AudioPlayer Function() _create;
+  final Future<String> Function(int id, String link) _download;
   late final AudioPlayer _audio = _create()
     ..playerStateStream.listen(_onStateChanged)
     ..positionStream.listen(_onPosition);
@@ -116,26 +152,32 @@ class Player extends ChangeNotifier {
     notifyListeners();
   }
 
-  final _links = <int, (DateTime, Future<String>)>{};
+  final _ready = <int, _Ready>{};
 
-  /// Asks for the preview's link before it is needed.
+  /// Gets a clip before it is needed, so it starts at once.
   void prepare(Song song) {
     if (song is Episode || !song.playable) return;
-    _links[song.id] = (DateTime.now(), previewUrl(song.id)..ignore());
+    _ready.removeWhere((_, clip) => clip.old);
+    _ready.putIfAbsent(song.id, () => _Ready(song.id, _download));
   }
 
-  Future<String> _link(Song song) async {
-    // They expire after a few minutes.
-    _links.removeWhere(
-      (_, link) =>
-          DateTime.now().difference(link.$1) > const Duration(minutes: 2),
-    );
-    try {
-      if (_links.remove(song.id) case (_, final link)) return await link;
-    } on Exception {
-      // Ask again below.
+  Future<void> _open(Song song, int request) async {
+    final clip = _ready.remove(song.id);
+    if (clip != null && !clip.old) {
+      if (clip.file case final file?) {
+        await _audio.setFilePath(file);
+        return;
+      }
+      try {
+        final link = await clip.link;
+        if (request == _request) await _audio.setUrl(link);
+        return;
+      } on Exception {
+        // Ask again below.
+      }
     }
-    return previewUrl(song.id);
+    final link = await previewUrl(song.id);
+    if (request == _request) await _audio.setUrl(link);
   }
 
   /// The newest call wins when the user skips faster than songs load.
@@ -152,9 +194,8 @@ class Player extends ChangeNotifier {
         await _audio.setUrl(episode.audio, initialPosition: _kept);
         await _audio.setSpeed(speed);
       } else {
-        final url = await _link(song!);
+        await _open(song!, request);
         if (request != _request) return;
-        await _audio.setUrl(url);
         await _audio.setSpeed(1);
       }
       if (request != _request) return;
