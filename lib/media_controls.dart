@@ -1,7 +1,6 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/services.dart';
 
-import 'models.dart';
 import 'player.dart';
 
 /// The controls in the notification panel, on the lock screen and on
@@ -50,15 +49,9 @@ class MediaControls extends BaseAudioHandler {
     // Between two songs it counts as playing, so the button does not flicker.
     final on = player.playing || player.loading;
     final controls = [
-      if (song is Episode)
-        MediaControl.rewind
-      else if (player.hasPrevious)
-        MediaControl.skipToPrevious,
+      if (player.hasPrevious) MediaControl.skipToPrevious,
       on ? MediaControl.pause : MediaControl.play,
-      if (song is Episode)
-        MediaControl.fastForward
-      else if (player.hasNext)
-        MediaControl.skipToNext,
+      if (player.hasNext) MediaControl.skipToNext,
     ];
     playbackState.add(
       PlaybackState(
@@ -70,7 +63,6 @@ class MediaControls extends BaseAudioHandler {
             : AudioProcessingState.ready,
         playing: on,
         updatePosition: player.loading ? Duration.zero : player.at,
-        speed: song is Episode ? player.speed : 1,
       ),
     );
   }
@@ -86,12 +78,6 @@ class MediaControls extends BaseAudioHandler {
 
   @override
   Future<void> skipToPrevious() => player.previous();
-
-  @override
-  Future<void> fastForward() => player.jump(const Duration(seconds: 30));
-
-  @override
-  Future<void> rewind() => player.jump(const Duration(seconds: -15));
 
   @override
   Future<void> seek(Duration position) => player.seek(position);

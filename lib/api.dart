@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:ui';
 
 import 'package:http/http.dart';
 
@@ -95,34 +94,6 @@ Future<(Artist, Listing)> artistPage(int id) async {
   return (
     Artist.fromJson(data['artist']),
     _listing({'artists': data['similar'], 'songs': data['songs']}),
-  );
-}
-
-/// The most played podcasts where the user lives. [topic] is an id in
-/// [podcastTopics].
-Future<List<Podcast>> topPodcasts(String topic) async {
-  final country = PlatformDispatcher.instance.locale.countryCode ?? '';
-  return _podcasts(
-    await _get('/podcasts/top/$topic', {
-      // Some locales have a number for a whole region.
-      if (country.length == 2) 'country': country,
-    }),
-  );
-}
-
-Future<List<Podcast>> searchPodcasts(String query) async =>
-    _podcasts(await _get('/podcasts/search', {'query': query}));
-
-List<Podcast> _podcasts(Map data) => [
-  for (final p in data['podcasts']) Podcast.fromJson(p),
-];
-
-/// The podcast and its newest episodes, newest first.
-Future<(Podcast, List<Episode>)> podcast(int id) async {
-  final data = await _get('/podcasts/$id');
-  return (
-    Podcast.fromJson(data['podcast']),
-    [for (final e in data['episodes']) Episode.fromJson(e)],
   );
 }
 
