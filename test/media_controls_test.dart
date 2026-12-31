@@ -50,30 +50,10 @@ void main() {
     expect(asked, 1);
     expect(shown(), [MediaAction.skipToPrevious, MediaAction.pause]);
 
-    await player.play([
-      Episode.fromJson({
-        'id': 3,
-        'title': 'Talk',
-        'podcast': 'The Show',
-        'podcast_id': 7,
-        'cover': '',
-        'audio': 'https://x/3.mp3',
-        'about': '',
-        'date': '',
-        'seconds': 60,
-      }),
-    ]);
-    await tester.pump();
-    expect(shown(), [
-      MediaAction.rewind,
-      MediaAction.pause,
-      MediaAction.fastForward,
-    ]);
-    audio.duration = const Duration(seconds: 60);
-    await controls.fastForward();
+    await controls.seek(const Duration(seconds: 12));
     expect(
       controls.playbackState.value.updatePosition,
-      const Duration(seconds: 30),
+      const Duration(seconds: 12),
     );
 
     await controls.stop();

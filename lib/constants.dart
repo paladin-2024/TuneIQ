@@ -21,20 +21,3 @@ const genres = [
   (id: 'blues', label: 'Blues', icon: 'moon'),
   (id: 'latin', label: 'Latin', icon: 'fire'),
 ];
-
-/// The ids are the backend's.
-const podcastTopics = [
-  (id: 'all', label: 'Popular'),
-  (id: 'news', label: 'News'),
-  (id: 'comedy', label: 'Comedy'),
-  (id: 'society', label: 'Society'),
-  (id: 'business', label: 'Business'),
-  (id: 'true-crime', label: 'True crime'),
-  (id: 'sports', label: 'Sports'),
-  (id: 'health', label: 'Health'),
-  (id: 'religion', label: 'Religion'),
-  (id: 'history', label: 'History'),
-  (id: 'education', label: 'Education'),
-  (id: 'technology', label: 'Technology'),
-  (id: 'music', label: 'Music'),
-];
