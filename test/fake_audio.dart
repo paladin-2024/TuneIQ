@@ -8,9 +8,6 @@ class FakeAudio extends Fake implements AudioPlayer {
   final _states = StreamController<PlayerState>.broadcast();
   final urls = <String>[];
   @override
-  double speed = 1;
-
-  @override
   bool playing = false;
 
   @override
@@ -56,9 +53,6 @@ class FakeAudio extends Fake implements AudioPlayer {
   @override
   Future<void> seek(Duration? position, {int? index}) async =>
       this.position = position!;
-
-  @override
-  Future<void> setSpeed(double speed) async => this.speed = speed;
 
   /// The song ran out.
   void finish() => _set(true, ProcessingState.completed);

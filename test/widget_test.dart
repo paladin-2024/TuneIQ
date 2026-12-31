@@ -11,7 +11,6 @@ import 'package:music_recommendation_system_frontend/models.dart';
 import 'package:music_recommendation_system_frontend/player.dart';
 import 'package:music_recommendation_system_frontend/spotify.dart';
 import 'package:music_recommendation_system_frontend/views/map_page.dart';
-import 'package:music_recommendation_system_frontend/widgets/episode_tile.dart';
 import 'package:music_recommendation_system_frontend/widgets/artwork.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -47,18 +46,6 @@ Map star(String artist, double x, double y) => {
   'y': y,
   'known': 0.5,
   'match': 80,
-};
-
-Map episode(int id, String title) => {
-  'id': id,
-  'title': title,
-  'podcast': 'The Show',
-  'podcast_id': 7,
-  'cover': '',
-  'audio': 'https://x/$id.mp3',
-  'about': 'About it',
-  'date': '2026-01-02T10:00:00Z',
-  'seconds': 3900,
 };
 
 /// Stands in for the backend; [broken] paths answer 502.
@@ -105,26 +92,6 @@ MockClient backend({Set<String> broken = const {}, List<Request>? log}) =>
             '/map' => {
               'stars': [star('Tems', 0, 0), star('Queen', 0.3, 0.2)],
               'you': star('Tems', 0, 0),
-            },
-            '/podcasts/search'
-                when request.url.queryParameters['query'] == 'zzz' =>
-              {'podcasts': []},
-            _
-                when path.startsWith('/podcasts/top/') ||
-                    path == '/podcasts/search' =>
-              {
-                'podcasts': [
-                  {'id': 7, 'title': 'The Show', 'author': 'Host', 'cover': ''},
-                ],
-              },
-            '/podcasts/7' => {
-              'podcast': {
-                'id': 7,
-                'title': 'The Show',
-                'author': 'Host',
-                'cover': '',
-              },
-              'episodes': [episode(1000, 'First one'), episode(1001, 'Second')],
             },
             '/blend' => {
               'songs': [pick(song(14, 'Ours'), 80)],
@@ -450,82 +417,6 @@ void main() {
     });
   });
 
-  test('an episode is kept only while it is worth going back to', () async {
-    final talk = Episode.fromJson(episode(1000, 'Talk'));
-    const length = Duration(minutes: 65);
-    library.keepPlace(talk, const Duration(seconds: 5), length);
-    expect(library.started, isEmpty);
-    library.keepPlace(talk, const Duration(minutes: 20), length);
-    await pumpEventQueue();
-    final saved = Library();
-    await saved.load();
-    expect(saved.placeIn(talk), const Duration(minutes: 20));
-    expect(saved.started.single.episode.audio, 'https://x/1000.mp3');
-    expect(episodeTime(talk), '45 min left');
-    library.keepPlace(talk, const Duration(minutes: 64, seconds: 50), length);
-    expect(library.started, isEmpty);
-    expect(episodeTime(talk), '1 h 5 min');
-  });
-
-  test('says dates the way people do', () {
-    final now = DateTime(2026, 1, 1, 0, 30);
-    expect(spokenDate(DateTime(2026, 1, 1, 0, 5), now), 'Today');
-    expect(spokenDate(DateTime(2025, 12, 31, 23), now), 'Yesterday');
-    expect(spokenDate(DateTime(2025, 5, 3), now), '3 May 2025');
-  });
-
-  testWidgets('follows a podcast and goes on where an episode stopped', (
-    tester,
-  ) async {
-    library.pick([tems]);
-    await run(tester, () async {
-      await tester.tap(find.text('Podcasts').last);
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'zzz');
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pumpAndSettle();
-      expect(find.text('No match for “zzz”'), findsOneWidget);
-      await tester.tap(find.byTooltip('Clear'));
-      await tester.pump(const Duration(milliseconds: 10));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('The Show'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Follow'));
-      await tester.pumpAndSettle();
-      expect(library.podcasts.single.title, 'The Show');
-      audio.duration = const Duration(minutes: 65);
-      await tester.tap(find.text('First one'));
-      await settle(tester);
-      expect(audio.urls.last, 'https://x/1000.mp3');
-      audio.position = const Duration(minutes: 3);
-      await tester.tap(find.byTooltip('30 seconds forward'));
-      expect(audio.position, const Duration(minutes: 3, seconds: 30));
-      await tester.tap(find.text('First one').last);
-      await settle(tester);
-      expect(find.byTooltip('Not for me'), findsNothing);
-      await tester.tap(find.text('Speed 1×'));
-      await settle(tester);
-      expect(audio.speed, 1.2);
-      await tester.tap(find.byTooltip('Close the player'));
-      await settle(tester);
-      await tester.tap(find.text('Second'));
-      await settle(tester);
-      expect(audio.position, Duration.zero);
-      expect(library.started.single.episode.title, 'First one');
-      await tester.tap(find.text('First one'));
-      await settle(tester);
-      expect(audio.position, const Duration(minutes: 3, seconds: 30));
-      expect(library.votes, isEmpty);
-      await tester.binding.handlePopRoute();
-      await settle(tester);
-      expect(find.text('Keep listening'), findsOneWidget);
-      expect(find.text('You follow'), findsOneWidget);
-    });
-    // Songs keep their own speed.
-    await runWithClient(() => player.play(songs), backend);
-    expect(audio.speed, 1);
-  });
-
   testWidgets('says why a mix cannot go to Spotify', (tester) async {
     library.pick([tems]);
     await run(tester, () async {
@@ -833,7 +724,7 @@ void main() {
         await tester.tap(find.byTooltip('Play all'));
         await settle(tester);
         await check();
-        for (final tab in ['Search', 'Podcasts', 'Taste', 'Saved']) {
+        for (final tab in ['Search', 'Taste', 'Saved']) {
           await tester.tap(find.text(tab).last);
           await settle(tester);
           await check();
@@ -858,16 +749,6 @@ void main() {
         await check();
         await tester.tap(find.byTooltip('Close the player'));
         await settle(tester);
-        await tester.tap(find.text('Podcasts').last);
-        await settle(tester);
-        await tester.tap(find.text('The Show'));
-        await settle(tester);
-        await tester.tap(find.text('First one'));
-        await settle(tester);
-        await check();
-        await tester.tap(find.text('First one').last);
-        await settle(tester);
-        await check();
       });
       library = Library();
       await runWithClient(() async {

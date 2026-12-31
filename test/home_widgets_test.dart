@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart';
+import 'package:http/testing.dart';
 import 'package:music_recommendation_system_frontend/home_widgets.dart';
 import 'package:music_recommendation_system_frontend/library.dart';
 import 'package:music_recommendation_system_frontend/models.dart';
@@ -48,27 +50,26 @@ void main() {
     HomeWidgets().start();
     expect(sent, isEmpty);
 
-    final episode = Episode.fromJson({
-      'id': 1000,
-      'title': 'Talk',
-      'podcast': 'The Show',
-      'podcast_id': 7,
-      'cover': '',
-      'audio': 'https://x/1.mp3',
-      'about': '',
-      'date': '',
-      'seconds': 60,
-    });
-    await player.play([episode]);
+    const talk = Song(
+      id: 1,
+      title: 'Talk',
+      artist: 'Queen',
+      artistId: 2,
+      cover: '',
+    );
+    await runWithClient(
+      () => player.play([talk]),
+      () => MockClient((_) async => Response('{"url":"https://x/1"}', 200)),
+    );
     await tester.pump();
     expect(sent.last.arguments, {
       'title': 'Talk',
-      'line': 'The Show',
+      'line': 'Queen',
       'cover': '',
       'playing': true,
     });
     final before = sent.length;
-    player.changeSpeed();
+    await player.seek(Duration.zero);
     expect(sent, hasLength(before));
 
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(

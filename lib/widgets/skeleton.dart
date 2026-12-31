@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'artist_avatar.dart';
 import 'logo.dart';
-import 'podcast_tile.dart';
 import 'record_cover.dart';
 
 /// Grey shapes where the content will be. One per kind of page, with the same
@@ -63,21 +62,6 @@ class Skeleton extends StatelessWidget {
         _Songs(5, inset: 0),
       ],
       padding = const EdgeInsets.fromLTRB(20, 12, 20, 0);
-
-  /// A cover, the name and the follow button, then episodes.
-  const Skeleton.podcast({super.key})
-    : children = const [
-        Bone(width: 168, height: 168, radius: 16),
-        SizedBox(height: 20),
-        Bone(width: 220, height: 30),
-        SizedBox(height: 10),
-        Bone(width: 140, height: 16),
-        SizedBox(height: 20),
-        Bone(width: 104, height: 52, radius: 26),
-        SizedBox(height: 14),
-        _Episodes(5),
-      ],
-      padding = const EdgeInsets.fromLTRB(20, 56, 20, 0);
 
   /// A clip of the taste test.
   const Skeleton.clip({super.key})
@@ -169,42 +153,6 @@ class _Songs extends StatelessWidget {
                   const Bone(width: 96, height: 12),
                 ],
               ),
-            ],
-          ),
-        ),
-    ],
-  );
-}
-
-/// As tall and as far apart as an `EpisodeTile`.
-class _Episodes extends StatelessWidget {
-  final int count;
-
-  const _Episodes(this.count);
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (var i = 0; i < count; i++)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 18),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 9,
-                  children: [
-                    Bone(width: 230 - i % 3 * 30, height: 16),
-                    const Bone(height: 12),
-                    const Bone(width: 200, height: 12),
-                    const Bone(width: 110, height: 11),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              const Bone(width: 44, height: 44, radius: 22),
             ],
           ),
         ),
@@ -310,34 +258,6 @@ class ArtistGridSkeleton extends StatelessWidget {
         for (var i = 0; i < 12; i++)
           LayoutBuilder(builder: (_, box) => _Artist(box.maxWidth)),
       ],
-    ),
-  );
-}
-
-/// Covers with a name under each, as in the grid to come.
-class PodcastGridSkeleton extends StatelessWidget {
-  const PodcastGridSkeleton({super.key});
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Loading',
-    child: GridView.builder(
-      shrinkWrap: true,
-      primary: false,
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: PodcastTile.grid(context),
-      itemCount: 6,
-      itemBuilder: (_, _) => const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(aspectRatio: 1, child: Bone(radius: 12)),
-          SizedBox(height: 12),
-          Bone(width: 120, height: 14),
-          SizedBox(height: 8),
-          Bone(width: 80, height: 12),
-        ],
-      ),
     ),
   );
 }

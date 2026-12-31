@@ -65,7 +65,7 @@ class _Choice extends StatelessWidget {
               'playing',
               HugeIcons.strokeRoundedMusicNote03,
               'Now playing',
-              'The song or episode that’s on, with a play button',
+              'The song that’s on, with a play button',
             ),
             (
               'bet',

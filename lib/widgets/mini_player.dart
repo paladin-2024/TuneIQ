@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
-import '../models.dart';
 import '../player.dart';
 import '../theme.dart';
 import '../views/player_sheet.dart';
@@ -75,28 +74,17 @@ class MiniPlayer extends StatelessWidget {
                         ),
                       ),
                       const PlayButton(size: 48),
-                      if (song is Episode)
-                        IconButton(
-                          tooltip: '30 seconds forward',
-                          onPressed: () =>
-                              player.jump(const Duration(seconds: 30)),
-                          icon: HugeIcon(
-                            icon: HugeIcons.strokeRoundedGoForward30Sec,
-                            color: colors.onSurface,
-                          ),
-                        )
-                      else
-                        IconButton(
-                          tooltip: 'Next song',
-                          onPressed: player.hasNext ? player.skip : null,
-                          icon: HugeIcon(
-                            icon: filled(HugeIcons.strokeRoundedNext),
-                            color: player.hasNext
-                                ? colors.onSurface
-                                : colors.outlineVariant,
-                            size: 22,
-                          ),
+                      IconButton(
+                        tooltip: 'Next song',
+                        onPressed: player.hasNext ? player.skip : null,
+                        icon: HugeIcon(
+                          icon: filled(HugeIcons.strokeRoundedNext),
+                          color: player.hasNext
+                              ? colors.onSurface
+                              : colors.outlineVariant,
+                          size: 22,
                         ),
+                      ),
                     ],
                   ),
                 ),

@@ -9,7 +9,7 @@ import android.graphics.Bitmap;
 import android.widget.RemoteViews;
 import org.json.JSONObject;
 
-/** The song or episode that is on, with a play button. */
+/** The song that is on, with a play button. */
 public class PlayingWidget extends AppWidgetProvider {
     private static final String TOGGLE = "tuneiq.TOGGLE";
 
